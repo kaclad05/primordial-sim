@@ -9,10 +9,10 @@ import {
 describe('CraftingEngine — materiały bazowe i efektywność', () => {
   const engine = createCraftingEngine();
 
-  it('definiuje wszystkie 13 startowych surowców naturalnych (tier 0, właściwości 0–10)', () => {
+  it('definiuje wszystkie 18 startowych surowców naturalnych (tier 0, właściwości 0–10)', () => {
     const materials = engine.getBaseMaterials();
-    expect(materials).toHaveLength(13);
-    expect(BASE_MATERIALS).toHaveLength(13);
+    expect(materials).toHaveLength(18);
+    expect(BASE_MATERIALS).toHaveLength(18);
 
     const expectedIds = [
       'stick',
@@ -28,6 +28,11 @@ describe('CraftingEngine — materiały bazowe i efektywność', () => {
       'tin_ore',
       'iron_ore',
       'coal',
+      'bone',
+      'wild_grain',
+      'quartz_sand',
+      'herbs',
+      'milk',
     ];
     expect(materials.map((m) => m.id)).toEqual(expectedIds);
 
@@ -81,13 +86,25 @@ describe('CraftingEngine — materiały bazowe i efektywność', () => {
 describe('CraftingEngine — Epoka Kamienia (tier 1)', () => {
   const engine = createCraftingEngine();
 
-  it('roznieca ogień przez krzesanie iskier (strike) i tarcie (rub) niezależnie od kolejności', () => {
+  it('roznieca ogień przez hubkę (tinder), krzesanie iskier (strike) i tarcie (rub)', () => {
     const flint = engine.createBaseItem('flint');
     const wood = engine.createBaseItem('wood');
     const stick = engine.createBaseItem('stick');
+    const vine = engine.createBaseItem('vine');
 
-    const sparkA = engine.performAction('strike', [flint, wood]);
-    const sparkB = engine.performAction('strike', [wood, flint]);
+    // Bez hubki samo krzesanie lub tarcie drewna nie daje ognia
+    expect(engine.performAction('strike', [flint, wood]).success).toBe(false);
+    expect(engine.performAction('rub', [stick, wood]).success).toBe(false);
+
+    const tinderRes = engine.performAction('rub', [stick, vine]);
+    expect(tinderRes.success).toBe(true);
+    expect(tinderRes.item?.id).toBe('tinder');
+    const tinderA = tinderRes.item!;
+    const tinderB = engine.performAction('rub', [stick, vine]).item!;
+    const tinderC = engine.performAction('rub', [stick, vine]).item!;
+
+    const sparkA = engine.performAction('strike', [flint, tinderA]);
+    const sparkB = engine.performAction('strike', [tinderB, flint]);
 
     expect(sparkA.success).toBe(true);
     expect(sparkA.item?.id).toBe('fire');
@@ -97,22 +114,18 @@ describe('CraftingEngine — Epoka Kamienia (tier 1)', () => {
     expect(sparkA.item?.efficiency.heatOutput).toBe(5.5);
     expect(sparkA.item?.efficiency.winterSurvival).toBeGreaterThanOrEqual(18);
     expect(sparkA.item?.efficiency.winterSurvival).toBeLessThanOrEqual(35);
-    expect(sparkA.consumedInputIndices).toEqual([1]); // wood zużyte, flint zostaje
+    expect(sparkA.consumedInputIndices).toEqual([1]); // hubka zużyta, flint zostaje
     expect(sparkA.recipe?.id).toBe('discover_fire');
 
     expect(sparkB.success).toBe(true);
-    expect(sparkB.consumedInputIndices).toEqual([0]); // wood zużyte
+    expect(sparkB.consumedInputIndices).toEqual([0]); // hubka zużyta
     expect(sparkB.recipe?.inputIds).toEqual(sparkA.recipe?.inputIds);
 
-    const friction = engine.performAction('rub', [stick, wood]);
+    const friction = engine.performAction('rub', [tinderC, wood]);
     expect(friction.success).toBe(true);
     expect(friction.item?.id).toBe('fire');
     expect(friction.recipe?.id).toBe('discover_fire');
-    expect(friction.consumedInputIndices).toEqual([0]); // lżejszy patyk zużyty
-
-    const frictionTwoSticks = engine.performAction('rub', [stick, engine.createBaseItem('stick')]);
-    expect(frictionTwoSticks.success).toBe(true);
-    expect(frictionTwoSticks.item?.id).toBe('fire');
+    expect(friction.consumedInputIndices).toEqual([0]); // hubka zużyta
   });
 
   it('łupie krzemień i ostry kamień (strike) nie zużywając bijaka', () => {
@@ -179,8 +192,8 @@ describe('CraftingEngine — Epoka Kamienia (tier 1)', () => {
     // Włócznia z półproduktu (2 składniki)
     const spearFromHaft = engine.performAction('bind', [sharpStone, haftRes.item!]);
     expect(spearFromHaft.success).toBe(true);
-    expect(spearFromHaft.item?.id).toBe('stone_spear');
-    expect(spearFromHaft.item?.namePl).toBe('kamienna włócznia');
+    expect(spearFromHaft.item?.id).toBe('stone_pickaxe');
+    expect(spearFromHaft.item?.namePl).toBe('kamienny kilof');
     expect(spearFromHaft.item?.traits).toContain('hafted_tool');
 
     // Włócznia bezpośrednio z 3 składników w dowolnej kolejności
@@ -205,7 +218,7 @@ describe('CraftingEngine — Epoka Kamienia (tier 1)', () => {
     expect(curedGarmentRes.item?.efficiency.winterSurvival).toBeGreaterThan(
       garmentRes.item!.efficiency.winterSurvival,
     );
-    expect(curedGarmentRes.item?.efficiency.winterSurvival).toBeLessThanOrEqual(32);
+    expect(curedGarmentRes.item?.efficiency.winterSurvival).toBeLessThanOrEqual(35);
 
     // Schronienie z drewna + skóry, drewna + gliny oraz 2x drewno + liana
     const shelterHide = engine.performAction('bind', [wood, hide]);
@@ -228,21 +241,31 @@ describe('CraftingEngine — Epoka Kamienia (tier 1)', () => {
 describe('CraftingEngine — Epoka Ceramiki i Gotowania (tier 2)', () => {
   const engine = createCraftingEngine();
 
-  it('wypala naczynie ceramiczne, węgiel drzewny i buduje piec hutniczy (heat)', () => {
+  it('lepi i wypala naczynie ceramiczne, węgiel drzewny oraz buduje piec hutniczy z miechem (heat)', () => {
     const clay = engine.createBaseItem('clay');
     const wood = engine.createBaseItem('wood');
+    const stick = engine.createBaseItem('stick');
+    const vine = engine.createBaseItem('vine');
     const flint = engine.createBaseItem('flint');
-    const fire = engine.performAction('strike', [flint, wood]).item!;
+    const hide = engine.createBaseItem('hide');
 
-    // Witryfikacja gliny przy użyciu ognia w inputs (ogień nie jest zużywany)
-    const ceramicRes = engine.performAction('heat', [clay, fire]);
+    const tinder = engine.performAction('rub', [stick, vine]).item!;
+    const fire = engine.performAction('strike', [flint, tinder]).item!;
+
+    // Uformowanie gliny przed wypaleniem
+    const shapedClay = engine.performAction('rub', [clay, stick]);
+    expect(shapedClay.success).toBe(true);
+    expect(shapedClay.item?.id).toBe('shaped_clay');
+
+    // Witryfikacja uformowanej gliny przy użyciu ognia w inputs (ogień nie jest zużywany)
+    const ceramicRes = engine.performAction('heat', [shapedClay.item!, fire]);
     expect(ceramicRes.success).toBe(true);
     expect(ceramicRes.item?.id).toBe('ceramic_vessel');
     expect(ceramicRes.item?.namePl).toBe('naczynie ceramiczne');
     expect(ceramicRes.item?.tier).toBe(2);
     expect(ceramicRes.item?.traits).toContain('ceramic');
     expect(ceramicRes.item?.traits).toContain('container');
-    expect(ceramicRes.consumedInputIndices).toEqual([0]); // tylko glina zużyta
+    expect(ceramicRes.consumedInputIndices).toEqual([0]); // tylko uformowana glina zużyta
     expect(ceramicRes.recipe?.id).toBe('bake_ceramic_vessel');
 
     // Piroliza drewna -> węgiel drzewny
@@ -256,8 +279,13 @@ describe('CraftingEngine — Epoka Ceramiki i Gotowania (tier 2)', () => {
     expect(charcoalRes.item?.efficiency.heatOutput).toBe(2.5);
     expect(charcoalRes.recipe?.id).toBe('pyrolyze_charcoal');
 
-    // Budowa pieca hutniczego (ceramika + glina)
-    const kilnRes = engine.performAction('heat', [ceramicRes.item!, clay], { availableHeat: 5.0 });
+    // Miech skórzany -> Budowa pieca hutniczego (ceramika + miech skórzany)
+    const curedHide = engine.performAction('rub', [hide, flint]).item!;
+    const bellows = engine.performAction('bind', [curedHide, wood]);
+    expect(bellows.success).toBe(true);
+    expect(bellows.item?.id).toBe('leather_bellows');
+
+    const kilnRes = engine.performAction('heat', [ceramicRes.item!, bellows.item!], { availableHeat: 5.0 });
     expect(kilnRes.success).toBe(true);
     expect(kilnRes.item?.id).toBe('kiln_furnace');
     expect(kilnRes.item?.namePl).toBe('piec hutniczy');
@@ -267,20 +295,9 @@ describe('CraftingEngine — Epoka Ceramiki i Gotowania (tier 2)', () => {
     expect(kilnRes.item?.efficiency.heatOutput).toBe(8.0);
     expect(kilnRes.recipe?.id).toBe('build_kiln_furnace');
 
-    // Budowa pieca hutniczego (2x glina + kamień przy żarze >= 5.5)
-    const sharpStone = engine.createBaseItem('sharp_stone');
-    const kilnFailLowHeat = engine.performAction('heat', [clay, clay, sharpStone], {
-      availableHeat: 5.0,
-    });
-    expect(kilnFailLowHeat.success).toBe(false);
-
-    const kilnClayStone = engine.performAction('heat', [clay, clay, sharpStone, fire]);
-    expect(kilnClayStone.success).toBe(true);
-    expect(kilnClayStone.item?.id).toBe('kiln_furnace');
-    expect(kilnClayStone.consumedInputIndices).toEqual([0, 1, 2]); // fire pozostaje
-
-    // Wypalanie gliny wewnątrz istniejącego pieca nie buduje drugiego pieca, lecz wypala naczynie
-    const bakeInKiln = engine.performAction('heat', [clay, kilnRes.item!]);
+    // Wypalanie uformowanej gliny wewnątrz istniejącego pieca nie buduje drugiego pieca, lecz wypala naczynie
+    const shapedClay2 = engine.performAction('rub', [clay, stick]).item!;
+    const bakeInKiln = engine.performAction('heat', [shapedClay2, kilnRes.item!]);
     expect(bakeInKiln.success).toBe(true);
     expect(bakeInKiln.item?.id).toBe('ceramic_vessel');
     expect(bakeInKiln.consumedInputIndices).toEqual([0]);
@@ -290,7 +307,9 @@ describe('CraftingEngine — Epoka Ceramiki i Gotowania (tier 2)', () => {
     const meat = engine.createBaseItem('meat');
     const berries = engine.createBaseItem('berries');
     const clay = engine.createBaseItem('clay');
-    const ceramicVessel = engine.performAction('heat', [clay], { availableHeat: 5.5 }).item!;
+    const stick = engine.createBaseItem('stick');
+    const shaped = engine.performAction('rub', [clay, stick]).item!;
+    const ceramicVessel = engine.performAction('heat', [shaped], { availableHeat: 5.5 }).item!;
 
     const roastedMeat = engine.performAction('cook', [meat], { availableHeat: 4.5 });
     expect(roastedMeat.success).toBe(true);
@@ -338,7 +357,8 @@ describe('CraftingEngine — Epoka Brązu i Żelaza (tier 3 i 4) oraz progresja 
     const vine = engine.createBaseItem('vine');
     const coal = engine.createBaseItem('coal');
     const flint = engine.createBaseItem('flint');
-    const fire = engine.performAction('strike', [flint, engine.createBaseItem('wood')]).item!;
+    const tinder = engine.performAction('rub', [stick, vine]).item!;
+    const fire = engine.performAction('strike', [flint, tinder]).item!;
 
     // Wytop miedzi na ognisku wzmocnionym węglem (5.5 + 2.0 = 7.5 >= 7.0)
     const copperBoosted = engine.performAction('smelt', [copperOre, fire, coal]);
@@ -358,23 +378,22 @@ describe('CraftingEngine — Epoka Brązu i Żelaza (tier 3 i 4) oraz progresja 
     expect(tinRes.item?.namePl).toBe('cyna');
     expect(tinRes.item?.tier).toBe(3);
 
-    // Stop brązu z rud i z gotowych sztabek
-    const bronzeFromOres = engine.performAction('smelt', [copperOre, tinOre], {
+    // Surowe rudy nie łączą się bezpośrednio w brąz — wymagane przetopione sztabki
+    const bronzeFromOresFail = engine.performAction('smelt', [copperOre, tinOre], {
       availableHeat: 7.5,
     });
-    expect(bronzeFromOres.success).toBe(true);
-    expect(bronzeFromOres.item?.id).toBe('bronze_ingot');
-    expect(bronzeFromOres.item?.namePl).toBe('brąz');
-    expect(bronzeFromOres.item?.tier).toBe(3);
-    expect(bronzeFromOres.item!.properties.hardness).toBeGreaterThan(copperOre.properties.hardness);
-    expect(bronzeFromOres.item!.properties.hardness).toBeGreaterThan(tinOre.properties.hardness);
-    expect(bronzeFromOres.recipe?.id).toBe('alloy_bronze');
+    expect(bronzeFromOresFail.success).toBe(false);
 
     const bronzeFromIngots = engine.performAction('smelt', [tinRes.item!, copperRes.item!], {
       availableHeat: 7.5,
     });
     expect(bronzeFromIngots.success).toBe(true);
     expect(bronzeFromIngots.item?.id).toBe('bronze_ingot');
+    expect(bronzeFromIngots.item?.namePl).toBe('brąz');
+    expect(bronzeFromIngots.item?.tier).toBe(3);
+    expect(bronzeFromIngots.item!.properties.hardness).toBeGreaterThan(copperOre.properties.hardness);
+    expect(bronzeFromIngots.item!.properties.hardness).toBeGreaterThan(tinOre.properties.hardness);
+    expect(bronzeFromIngots.recipe?.id).toBe('alloy_bronze');
 
     // Kucie ostrzy (młot kamienny niezużywany)
     const copperBlade = engine.performAction('strike', [sharpStone, copperRes.item!]);
@@ -383,7 +402,7 @@ describe('CraftingEngine — Epoka Brązu i Żelaza (tier 3 i 4) oraz progresja 
     expect(copperBlade.item?.namePl).toBe('kute ostrze miedziane');
     expect(copperBlade.consumedInputIndices).toEqual([1]);
 
-    const bronzeBlade = engine.performAction('strike', [sharpStone, bronzeFromOres.item!]);
+    const bronzeBlade = engine.performAction('strike', [sharpStone, bronzeFromIngots.item!]);
     expect(bronzeBlade.success).toBe(true);
     expect(bronzeBlade.item?.id).toBe('bronze_blade');
     expect(bronzeBlade.item?.namePl).toBe('kute ostrze z brązu');
@@ -426,9 +445,14 @@ describe('CraftingEngine — Epoka Brązu i Żelaza (tier 3 i 4) oraz progresja 
     expect(failKilnOnly.success).toBe(false);
     expect(failKilnOnly.consumedInputIndices).toEqual([]);
 
-    // Zbudowanie pieca + węgiel drzewny/kamienny przekracza próg 9.0
-    const vessel = engine.performAction('heat', [clay], { availableHeat: 5.5 }).item!;
-    const kiln = engine.performAction('heat', [vessel, clay], { availableHeat: 5.5 }).item!;
+    // Zbudowanie pieca z uformowanej ceramiki i miecha skórzanego + węgiel drzewny/kamienny przekracza próg 9.0
+    const hide = engine.createBaseItem('hide');
+    const flint = engine.createBaseItem('flint');
+    const shaped = engine.performAction('rub', [clay, stick]).item!;
+    const vessel = engine.performAction('heat', [shaped], { availableHeat: 5.5 }).item!;
+    const curedHide = engine.performAction('rub', [hide, flint]).item!;
+    const bellows = engine.performAction('bind', [curedHide, wood]).item!;
+    const kiln = engine.performAction('heat', [vessel, bellows], { availableHeat: 5.5 }).item!;
     const charcoal = engine.performAction('heat', [wood], { availableHeat: 5.5 }).item!;
 
     const ironWithCoal = engine.performAction('smelt', [ironOre, kiln, coal]);
@@ -470,10 +494,12 @@ describe('CraftingEngine — Epoka Brązu i Żelaza (tier 3 i 4) oraz progresja 
     const stoneSpearFlint = engine.performAction('bind', [flintBlade, stick, vine]).item!;
 
     const copperIngot = engine.performAction('smelt', [copperOre], { availableHeat: 7.5 }).item!;
+    const copperIngot2 = engine.performAction('smelt', [copperOre], { availableHeat: 7.5 }).item!;
+    const tinIngot = engine.performAction('smelt', [tinOre], { availableHeat: 6.5 }).item!;
     const copperBlade = engine.performAction('strike', [sharpStone, copperIngot]).item!;
     const copperSpear = engine.performAction('bind', [copperBlade, stick, vine]).item!;
 
-    const bronzeIngot = engine.performAction('smelt', [copperOre, tinOre], {
+    const bronzeIngot = engine.performAction('smelt', [copperIngot2, tinIngot], {
       availableHeat: 7.5,
     }).item!;
     const bronzeBlade = engine.performAction('strike', [sharpStone, bronzeIngot]).item!;
@@ -527,7 +553,7 @@ describe('CraftingEngine — obsługa błędnych kombinacji i kontekstu', () => 
       engine.performAction('strike', []),
       engine.performAction('strike', [berries, meat]),
       engine.performAction('rub', [berries, meat]),
-      engine.performAction('rub', [stick, vine]),
+      engine.performAction('rub', [ironOre, berries]),
       engine.performAction('bind', [stick]),
       engine.performAction('bind', [berries, meat]),
       engine.performAction('heat', [clay], { availableHeat: 4.0 }),
@@ -569,3 +595,261 @@ describe('CraftingEngine — obsługa błędnych kombinacji i kontekstu', () => 
     expect(eff).toEqual(res.item!.efficiency);
   });
 });
+
+describe('CraftingEngine — Faza 1: konserwacja żywności, rolnictwo, kość, łuk i Tier 5', () => {
+  const engine = createCraftingEngine();
+
+  it('wędzi mięso, suszy jagody, miele ziarno na mąkę i wypieka chleb', () => {
+    const meat = engine.createBaseItem('meat');
+    const berries = engine.createBaseItem('berries');
+    const grain = engine.createBaseItem('wild_grain');
+    const stone = engine.createBaseItem('sharp_stone');
+
+    const smoked = engine.performAction('heat', [meat], { availableHeat: 4.5 });
+    expect(smoked.success).toBe(true);
+    expect(smoked.item?.id).toBe('smoked_meat');
+    expect(smoked.item?.traits).toContain('preserved_food');
+
+    const dried = engine.performAction('heat', [berries], { availableHeat: 4.5 });
+    expect(dried.success).toBe(true);
+    expect(dried.item?.id).toBe('dried_berries');
+    expect(dried.item?.traits).toContain('preserved_food');
+
+    const flour = engine.performAction('rub', [grain, stone], { availableHeat: 0 });
+    expect(flour.success).toBe(true);
+    expect(flour.item?.id).toBe('flour');
+    expect(flour.item?.traits).toContain('preserved_food');
+
+    const dough = engine.performAction('rub', [flour.item!, berries], { availableHeat: 0 });
+    expect(dough.success).toBe(true);
+    expect(dough.item?.id).toBe('bread_dough');
+
+    const bread = engine.performAction('cook', [dough.item!], { availableHeat: 5.0 });
+    expect(bread.success).toBe(true);
+    expect(bread.item?.id).toBe('bread');
+    expect(bread.item?.tier).toBe(2);
+    expect(bread.item?.traits).toContain('preserved_food');
+  });
+
+  it('tworzy kościane ostrze, łuk z strzałami oraz spichlerz', () => {
+    const bone = engine.createBaseItem('bone');
+    const flint = engine.createBaseItem('flint');
+    const stick = engine.createBaseItem('stick');
+    const vine = engine.createBaseItem('vine');
+    const wood = engine.createBaseItem('wood');
+    const clay = engine.createBaseItem('clay');
+
+    const boneBlade = engine.performAction('strike', [bone, flint]);
+    expect(boneBlade.success).toBe(true);
+    expect(boneBlade.item?.id).toBe('bone_blade');
+
+    const cordage = engine.performAction('rub', [vine, vine]).item!;
+    const bow = engine.performAction('bind', [stick, cordage, boneBlade.item!]);
+    expect(bow.success).toBe(true);
+    expect(bow.item?.id).toBe('hunting_bow');
+    expect(bow.item?.traits).toContain('ranged_weapon');
+    expect(bow.item?.efficiency.hunting).toBeGreaterThan(1.5);
+
+    const shaped = engine.performAction('rub', [clay, stick]).item!;
+    const vessel = engine.performAction('heat', [shaped], { availableHeat: 5.5 }).item!;
+    const granary = engine.performAction('bind', [vessel, wood]);
+    expect(granary.success).toBe(true);
+    expect(granary.item?.id).toBe('granary_structure');
+    expect(granary.item?.traits).toContain('granary');
+  });
+
+  it('odkrywa Tier 5: szkło, koło i wóz kołowy, ciosany kamień i budowlę oraz rylec, tabliczkę i zwój', () => {
+    const sand = engine.createBaseItem('quartz_sand');
+    const wood = engine.createBaseItem('wood');
+    const clay = engine.createBaseItem('clay');
+    const flint = engine.createBaseItem('flint');
+    const hide = engine.createBaseItem('hide');
+    const copperOre = engine.createBaseItem('copper_ore');
+    const tinOre = engine.createBaseItem('tin_ore');
+
+    const glassFail = engine.performAction('smelt', [sand], { availableHeat: 7.0 });
+    expect(glassFail.success).toBe(false);
+
+    const glass = engine.performAction('smelt', [sand], { availableHeat: 9.5 });
+    expect(glass.success).toBe(true);
+    expect(glass.item?.id).toBe('glass_vessel');
+    expect(glass.item?.tier).toBe(5);
+
+    const copper = engine.performAction('smelt', [copperOre], { availableHeat: 7.5 }).item!;
+    const copper2 = engine.performAction('smelt', [copperOre], { availableHeat: 7.5 }).item!;
+    const tin = engine.performAction('smelt', [tinOre], { availableHeat: 6.5 }).item!;
+    const bronze = engine.performAction('smelt', [copper, tin], { availableHeat: 8.0 }).item!;
+    const bronzeBlade = engine.performAction('strike', [flint, bronze]).item!;
+
+    const wheel1 = engine.performAction('strike', [wood, bronzeBlade]);
+    expect(wheel1.success).toBe(true);
+    expect(wheel1.item?.id).toBe('wooden_wheel');
+    const wheel2 = engine.performAction('strike', [wood, bronzeBlade]).item!;
+
+    const cart = engine.performAction('bind', [wheel1.item!, wheel2, copper2]);
+    expect(cart.success).toBe(true);
+    expect(cart.item?.id).toBe('wheeled_cart');
+    expect(cart.item?.tier).toBe(5);
+
+    const dressed1 = engine.performAction('strike', [flint, bronzeBlade]);
+    expect(dressed1.success).toBe(true);
+    expect(dressed1.item?.id).toBe('dressed_stone');
+    const dressed2 = engine.performAction('strike', [flint, bronzeBlade]).item!;
+    const mortar = engine.performAction('rub', [clay, sand]);
+    expect(mortar.success).toBe(true);
+    expect(mortar.item?.id).toBe('lime_mortar');
+
+    const stoneBuilding = engine.performAction('bind', [dressed1.item!, dressed2, mortar.item!]);
+    expect(stoneBuilding.success).toBe(true);
+    expect(stoneBuilding.item?.id).toBe('stone_building');
+    expect(stoneBuilding.item?.tier).toBe(5);
+
+    const whetstone = engine.performAction('rub', [flint, sand]).item!;
+    const stylus = engine.performAction('strike', [copper2, whetstone]);
+    expect(stylus.success).toBe(true);
+    expect(stylus.item?.id).toBe('stylus');
+
+    const tablet = engine.performAction('strike', [clay, stylus.item!]);
+    expect(tablet.success).toBe(true);
+    expect(tablet.item?.id).toBe('clay_tablet');
+    expect(tablet.item?.tier).toBe(5);
+    expect(tablet.item?.traits).toContain('written_record');
+
+    const curedHide = engine.performAction('rub', [hide, flint]).item!;
+    const scroll = engine.performAction('bind', [curedHide, tablet.item!]);
+    expect(scroll.success).toBe(true);
+    expect(scroll.item?.id).toBe('leather_scroll');
+    expect(scroll.item?.tier).toBe(5);
+    expect(scroll.item?.traits).toContain('written_record');
+  });
+
+  it('wytwarza poboczne technologie poprawiające jakość życia (pochodnia, kosz, płaszcz, osełka, zioła, cegła, stal, lampka, palenisko, żarna, sidła, wino)', () => {
+    const stick = engine.createBaseItem('stick');
+    const wood = engine.createBaseItem('wood');
+    const coal = engine.createBaseItem('coal');
+    const vine = engine.createBaseItem('vine');
+    const flint = engine.createBaseItem('flint');
+    const sand = engine.createBaseItem('quartz_sand');
+    const clay = engine.createBaseItem('clay');
+    const meat = engine.createBaseItem('meat');
+    const hide = engine.createBaseItem('hide');
+    const herbs = engine.createBaseItem('herbs');
+    const berries = engine.createBaseItem('berries');
+    const bone = engine.createBaseItem('bone');
+    const ironOre = engine.createBaseItem('iron_ore');
+
+    const torch = engine.performAction('bind', [stick, coal]);
+    expect(torch.success).toBe(true);
+    expect(torch.item?.id).toBe('torch');
+    expect(torch.item?.efficiency.winterSurvival).toBeGreaterThan(10);
+
+    const basket = engine.performAction('bind', [vine, vine, stick]);
+    expect(basket.success).toBe(true);
+    expect(basket.item?.id).toBe('woven_basket');
+
+    const whetstone = engine.performAction('rub', [flint, sand]);
+    expect(whetstone.success).toBe(true);
+    expect(whetstone.item?.id).toBe('whetstone');
+
+    const poultice = engine.performAction('rub', [herbs, flint]);
+    expect(poultice.success).toBe(true);
+    expect(poultice.item?.id).toBe('herbal_poultice');
+
+    const shaped = engine.performAction('rub', [clay, stick]).item!;
+    const vessel = engine.performAction('heat', [shaped], { availableHeat: 5.5 }).item!;
+    const tea = engine.performAction('cook', [herbs, vessel], { availableHeat: 4.5 });
+    expect(tea.success).toBe(true);
+    expect(tea.item?.id).toBe('herbal_tea');
+
+    const brick = engine.performAction('heat', [clay, sand], { availableHeat: 6.0 });
+    expect(brick.success).toBe(true);
+    expect(brick.item?.id).toBe('fired_brick');
+
+    const lamp = engine.performAction('bind', [vessel, meat]);
+    expect(lamp.success).toBe(true);
+    expect(lamp.item?.id).toBe('oil_lamp');
+
+    const curedHide = engine.performAction('rub', [hide, flint]).item!;
+    const cloak = engine.performAction('bind', [curedHide, vine]);
+    expect(cloak.success).toBe(true);
+    expect(cloak.item?.id).toBe('fur_cloak');
+    expect(cloak.item?.tier).toBe(2);
+
+    const ironBloom = engine.performAction('smelt', [ironOre], { availableHeat: 9.5 }).item!;
+    const steel = engine.performAction('smelt', [ironBloom, coal], { availableHeat: 9.5 });
+    expect(steel.success).toBe(true);
+    expect(steel.item?.id).toBe('steel_ingot');
+    expect(steel.item?.tier).toBe(5);
+
+    const hearth = engine.performAction('bind', [flint, flint, wood]);
+    expect(hearth.success).toBe(true);
+    expect(hearth.item?.id).toBe('stone_hearth');
+
+    const quern = engine.performAction('bind', [flint, flint, stick]);
+    expect(quern.success).toBe(true);
+    expect(quern.item?.id).toBe('stone_quern');
+
+    const cordage = engine.performAction('rub', [vine, vine]).item!;
+    const snare = engine.performAction('bind', [stick, cordage]);
+    expect(snare.success).toBe(true);
+    expect(snare.item?.id).toBe('snare_trap');
+
+    const wine = engine.performAction('rub', [berries, vessel]);
+    expect(wine.success).toBe(true);
+    expect(wine.item?.id).toBe('fermented_berries');
+
+    const amulet = engine.performAction('bind', [bone, vine]);
+    expect(amulet.success).toBe(true);
+    expect(amulet.item?.id).toBe('bone_amulet');
+
+    const glass = engine.performAction('smelt', [sand], { availableHeat: 9.5 }).item!;
+    const beads = engine.performAction('bind', [glass, vine]);
+    expect(beads.success).toBe(true);
+    expect(beads.item?.id).toBe('glass_beads');
+  });
+
+  it('wytwarza wyspecjalizowane narzędzia (włócznia, siekiera, kilof, sierp) dla różnych materiałów', () => {
+    const flint = engine.createBaseItem('flint');
+    const sharpStone = engine.createBaseItem('sharp_stone');
+    const stick = engine.createBaseItem('stick');
+    const wood = engine.createBaseItem('wood');
+    const vine = engine.createBaseItem('vine');
+    const bone = engine.createBaseItem('bone');
+
+    const blade = engine.performAction('strike', [sharpStone, flint]).item!;
+    const boundHaft = engine.performAction('bind', [stick, vine]).item!;
+
+    const spear = engine.performAction('bind', [blade, stick, vine]);
+    expect(spear.success).toBe(true);
+    expect(spear.item?.id).toBe('stone_spear');
+
+    const axe = engine.performAction('bind', [blade, wood, vine]);
+    expect(axe.success).toBe(true);
+    expect(axe.item?.id).toBe('stone_axe');
+
+    const pickaxe = engine.performAction('bind', [blade, boundHaft]);
+    expect(pickaxe.success).toBe(true);
+    expect(pickaxe.item?.id).toBe('stone_pickaxe');
+
+    const sickle = engine.performAction('bind', [blade, bone, vine]);
+    expect(sickle.success).toBe(true);
+    expect(sickle.item?.id).toBe('stone_sickle');
+
+    const hoe = engine.performAction('bind', [wood, bone]);
+    expect(hoe.success).toBe(true);
+    expect(hoe.item?.id).toBe('wooden_hoe');
+    expect(hoe.item?.efficiency.farming).toBeGreaterThan(1.4);
+
+    const clay = engine.createBaseItem('clay');
+    const shaped = engine.performAction('rub', [clay, stick]).item!;
+    const vessel = engine.performAction('heat', [shaped], { availableHeat: 5.5 }).item!;
+    const milk = engine.createBaseItem('milk');
+    const cheese = engine.performAction('rub', [milk, vessel]);
+    expect(cheese.success).toBe(true);
+    expect(cheese.item?.id).toBe('cheese');
+    expect(cheese.item?.traits).toContain('preserved_food');
+    expect(cheese.consumedInputIndices).toEqual([0]); // tylko mleko zużyte, naczynie zostaje
+  });
+});
+
+

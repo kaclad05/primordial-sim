@@ -114,6 +114,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
       result = runSimulation({
         years: options.years,
         seed: options.seed,
+        mode: options.mode,
         onSeasonEnd: (state, seasonEvents) => {
           const lines = formatSeasonNarrative(state.year, state.season, seasonEvents);
           if (lines.length > 0) {
@@ -125,6 +126,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
       result = runSimulation({
         years: options.years,
         seed: options.seed,
+        mode: options.mode,
       });
     }
   } catch (err) {

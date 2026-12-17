@@ -323,6 +323,8 @@ function formatEraDawnLine(prefix: string, event: ChronicleEvent): string {
       return `${prefix} Nastała ${eraName}! Wytop miedzi i cyny wyniósł rzemiosło osady na niespotykany dotąd poziom.`;
     case 4:
       return `${prefix} Triumf myśli i ognia — nastała ${eraName}! Kute żelazo stało się fundamentem siły osady.`;
+    case 5:
+      return `${prefix} Świt wielkiej cywilizacji — nastała ${eraName}! Szkło, koło, kamienne budowle i pismo wyniosły plemię ponad dawne wieki.`;
     default:
       return `${prefix} ${ensureSentenceEnd(event.description)}`;
   }

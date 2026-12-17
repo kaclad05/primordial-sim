@@ -86,8 +86,26 @@ function getBestToolCached(
   agent: Agent,
   state: WorldState,
   cache: TickCache,
-  role: 'hunting' | 'woodcutting' | 'mining',
+  role: 'hunting' | 'woodcutting' | 'mining' | 'farming',
 ): ToolLookup | null {
+  if (role === 'farming') {
+    let best: ToolLookup | null = null;
+    for (let i = 0; i < state.biome.communalStore.length; i++) {
+      const item = state.biome.communalStore[i]!;
+      const score = item.efficiency.farming ?? 1;
+      if (score > 1 && (!best || score > best.score)) {
+        best = { item, source: 'communalStore', index: i, score };
+      }
+    }
+    for (let i = 0; i < agent.inventory.length; i++) {
+      const item = agent.inventory[i]!;
+      const score = item.efficiency.farming ?? 1;
+      if (score > 1 && (!best || score > best.score)) {
+        best = { item, source: 'inventory', index: i, score };
+      }
+    }
+    return best;
+  }
   if (cache.toolsDirty) {
     ensureStoreBestToolsFresh(state, cache);
   }
@@ -104,7 +122,7 @@ function getBestToolCached(
 
 function countToolsAtOrAboveTierCached(cache: TickCache, minTier: TechTier): number {
   let total = 0;
-  for (let t = minTier; t <= 4; t++) {
+  for (let t = minTier; t <= 5; t++) {
     total += (cache.aliveToolTierCounts[t] ?? 0) + (cache.storeToolTierCounts[t] ?? 0);
   }
   return total;
@@ -307,6 +325,16 @@ function scoreKnownRecipeNeed(
     case 'bound_haft':
       return inStoreCount < 3 ? 44 : 0;
     default:
+      if (record.itemId === 'tinder' && state.biome.activeFireTicks === 0 && inStoreCount < 2) {
+        return 85;
+      }
+      if (
+        (record.itemId === 'shaped_clay' || record.itemId === 'leather_bellows') &&
+        !state.biome.hasKiln &&
+        inStoreCount < 1
+      ) {
+        return 62;
+      }
       return inStoreCount < 2 ? 36 + record.tier * 4 : 0;
   }
 }
@@ -510,12 +538,19 @@ export function planAgentDecision(
         : 0;
 
     if ((agent.hunger < 68 && agent.energy > 22 && agent.health > 32) || winterDesperation > 0) {
-      let es = config.experimentBaseChance * 100 + agent.curiosity * 2.4 + winterDesperation;
+      let es = config.experimentBaseChance * 100 + agent.curiosity * 2.5 + winterDesperation;
       if (agent.traits.includes('inventive')) es += config.inventiveExperimentBonus;
-      if (agent.knownRecipes.length < 2 && state.discoveries.length < 3) es += 6;
+      if (agent.knownRecipes.length < 2 && state.discoveries.length < 3) es += 2;
       if (agent.hunger < 45 && agent.warmth > 55) es += 5;
-      if (state.biome.hasKiln && state.highestTierReached < 4) es += 4;
-      if (state.highestTierReached >= 4 && agent.knownRecipes.length >= 4) es -= 14;
+      if (state.biome.hasKiln && state.highestTierReached < 5) es += 5;
+      if (state.highestTierReached >= 5 && agent.knownRecipes.length >= 5) es -= 14;
+      if (
+        config.experimentBaseChance < 0.25 &&
+        agent.lastDiscoveryTick !== undefined &&
+        state.totalTicks - agent.lastDiscoveryTick < 4
+      ) {
+        es -= 12;
+      }
       experimentScore = Math.max(0, es);
     }
   }
@@ -625,6 +660,9 @@ function eatBestFoodOnce(agent: Agent, ctx: SimulationContext): boolean {
 
   if (bestStockId && consumeStock(state, bestStockId, 1)) {
     agent.hunger = Math.max(0, agent.hunger - bestStockVal);
+    if (bestStockId === 'meat') {
+      agent.health = Math.max(1, agent.health - 3);
+    }
     return true;
   }
 
@@ -715,10 +753,28 @@ function pickExperimentCandidate(
   const shafts: InputOrigin[] = [];
   const containers: InputOrigin[] = [];
   const fuels: InputOrigin[] = [];
+  const bones: InputOrigin[] = [];
+  const grains: InputOrigin[] = [];
+  const sands: InputOrigin[] = [];
+  const flours: InputOrigin[] = [];
+  const herbsPool: InputOrigin[] = [];
+  const tinders: InputOrigin[] = [];
+  const shapedClays: InputOrigin[] = [];
+  const bellowsPool: InputOrigin[] = [];
+  const curedHides: InputOrigin[] = [];
+  const doughs: InputOrigin[] = [];
+  const dressedStones: InputOrigin[] = [];
+  const mortars: InputOrigin[] = [];
+  const wheels: InputOrigin[] = [];
+  const whetstones: InputOrigin[] = [];
+  const styluses: InputOrigin[] = [];
+  const tablets: InputOrigin[] = [];
+  const ironBlooms: InputOrigin[] = [];
+  const milks: InputOrigin[] = [];
 
   const registerOrigin = (origin: InputOrigin): void => {
     availableItems.push(origin);
-    const { traits, properties } = origin.item;
+    const { traits, properties, id } = origin.item;
     if (traits.includes('lithic')) lithics.push(origin);
     if (traits.includes('ligneous')) woods.push(origin);
     if (traits.includes('fibrous') || traits.includes('bound_haft')) fibers.push(origin);
@@ -727,6 +783,24 @@ function pickExperimentCandidate(
     if (traits.includes('organic_flesh')) fleshes.push(origin);
     if (traits.includes('organic_plant')) plants.push(origin);
     if (traits.includes('hide')) hides.push(origin);
+    if (traits.includes('osseous') && !traits.includes('blade_head')) bones.push(origin);
+    if (traits.includes('grain') && !traits.includes('preserved_food')) grains.push(origin);
+    if (id === 'flour') flours.push(origin);
+    if (id === 'bread_dough') doughs.push(origin);
+    if (id === 'shaped_clay') shapedClays.push(origin);
+    if (id === 'cured_hide') curedHides.push(origin);
+    if (id === 'dressed_stone') dressedStones.push(origin);
+    if (id === 'lime_mortar') mortars.push(origin);
+    if (id === 'wooden_wheel') wheels.push(origin);
+    if (id === 'whetstone') whetstones.push(origin);
+    if (id === 'stylus') styluses.push(origin);
+    if (id === 'clay_tablet') tablets.push(origin);
+    if (id === 'iron_bloom') ironBlooms.push(origin);
+    if (id === 'milk') milks.push(origin);
+    if (traits.includes('bellows')) bellowsPool.push(origin);
+    if (properties.flammability >= 8.5 && !traits.includes('thermal_source')) tinders.push(origin);
+    if (traits.includes('siliceous')) sands.push(origin);
+    if (traits.includes('medicinal') && id === 'herbs') herbsPool.push(origin);
     if (traits.includes('metallic_ore')) {
       ores.push(origin);
       if (traits.includes('cupreous')) cupreousOres.push(origin);
@@ -799,34 +873,64 @@ function pickExperimentCandidate(
     const isColdDesperate = state.temperature <= ctx.config.winterColdDesperationTemp;
     const fireTryChance = Math.min(
       0.92,
-      ctx.config.experimentBaseChance * 1.15 + (isColdDesperate ? 0.08 : 0),
+      ctx.config.experimentBaseChance * 1.35 + (isColdDesperate ? 0.22 : 0),
     );
+    const isLegacyMock = !catalog.baseById.has('herbs');
     if (!cache.fireKnown && rng.chance(fireTryChance)) {
-      if (woods.length > 0 && (lithics.length === 0 || rng.chance(0.55))) {
-        const res = tryAccept('rub', [rng.pick(woods), rng.pick(woods)]);
+      if (tinders.length > 0) {
+        if (lithics.length > 0 && (woods.length === 0 || rng.chance(0.55))) {
+          const res = tryAccept('strike', [rng.pick(lithics), rng.pick(tinders)]);
+          if (res) return res;
+        }
+        if (woods.length > 0) {
+          const res = tryAccept('rub', [rng.pick(tinders), rng.pick(woods)]);
+          if (res) return res;
+        }
+      }
+      if (isLegacyMock) {
+        if (woods.length > 0 && (lithics.length === 0 || rng.chance(0.55))) {
+          const res = tryAccept('rub', [rng.pick(woods), rng.pick(woods)]);
+          if (res) return res;
+        }
+        if (lithics.length > 0 && woods.length > 0) {
+          const res = tryAccept('strike', [rng.pick(lithics), rng.pick(woods)]);
+          if (res) return res;
+        }
+      }
+      const lightWoods = woods.filter((w) => w.item.properties.weight <= 3);
+      if (lightWoods.length > 0 && rawFibers.length > 0) {
+        const res = tryAccept('rub', [rng.pick(lightWoods), rng.pick(rawFibers)]);
         if (res) return res;
       }
-      if (lithics.length > 0 && woods.length > 0) {
-        const res = tryAccept('strike', [rng.pick(lithics), rng.pick(woods)]);
-        if (res) return res;
-      }
-      if (lithics.length > 0) {
-        const res = tryAccept('strike', [rng.pick(lithics), rng.pick(lithics)]);
+      if (woods.length > 0 && rawFibers.length > 0) {
+        const res = tryAccept('rub', [rng.pick(woods), rng.pick(rawFibers)]);
         if (res) return res;
       }
     }
 
-    // High-heat metallurgy (smelting & alloying & forging) requires kiln and >= 6.5 camp heat
+    // High-heat metallurgy (smelting & alloying & forging & Tier 5 glass/masonry/cart/writing)
     if (state.biome.hasKiln && availableHeat >= 6.5 && rng.chance(0.55)) {
-      if (cupreousMetals.length > 0 && stannicMetals.length > 0 && rng.chance(0.65)) {
+      const hasBronze = ctx.trackers.bronzeDiscoveredYear !== undefined;
+      if (ironBlooms.length > 0 && fuels.length > 0 && rng.chance(0.65)) {
+        const res = tryAccept('smelt', [rng.pick(ironBlooms), rng.pick(fuels)]);
+        if (res) return res;
+      }
+      if (hasBronze && sands.length > 0 && rng.chance(0.3)) {
+        const sand = rng.pick(sands);
+        const res =
+          availableHeat < 9 && fuels.length > 0
+            ? tryAccept('smelt', [sand, rng.pick(fuels)])
+            : tryAccept('smelt', [sand]);
+        if (res) return res;
+      }
+      if (cupreousMetals.length > 0 && stannicMetals.length > 0 && rng.chance(0.75)) {
         const res = tryAccept('smelt', [rng.pick(cupreousMetals), rng.pick(stannicMetals)]);
         if (res) return res;
       }
-      if (cupreousOres.length > 0 && stannicOres.length > 0 && rng.chance(0.65)) {
+      if (isLegacyMock && cupreousOres.length > 0 && stannicOres.length > 0 && rng.chance(hasBronze ? 0.65 : 0.95)) {
         const res = tryAccept('smelt', [rng.pick(cupreousOres), rng.pick(stannicOres)]);
         if (res) return res;
       }
-      const hasBronze = ctx.trackers.bronzeDiscoveredYear !== undefined;
       const preBronzeOres = [...cupreousOres, ...stannicOres];
       const deepOres = ores.filter((o) => o.item.traits.includes('ferrous'));
       const orePool =
@@ -850,6 +954,30 @@ function pickExperimentCandidate(
 
     if (metals.length > 0 && rng.chance(0.45)) {
       const m = rng.pick(metals);
+      const metalBlades = metals.filter((item) => item.item.traits.includes('blade_head'));
+      const blade = metalBlades.length > 0 ? rng.pick(metalBlades) : m;
+      if (ctx.trackers.bronzeDiscoveredYear !== undefined && catalog.baseById.has('quartz_sand')) {
+        if (wheels.length > 0 && rng.chance(0.45)) {
+          const w = rng.pick(wheels);
+          const res = tryAccept('bind', [w, w, m]);
+          if (res) return res;
+        }
+        if (woods.length > 0 && rng.chance(0.35)) {
+          const heavyWoods = woods.filter((w) => w.item.properties.weight >= 4);
+          if (heavyWoods.length > 0) {
+            const res = tryAccept('strike', [rng.pick(heavyWoods), blade]);
+            if (res) return res;
+          }
+        }
+        if (lithics.length > 0 && rng.chance(0.35)) {
+          const res = tryAccept('strike', [rng.pick(lithics), blade]);
+          if (res) return res;
+        }
+        if (whetstones.length > 0 && rng.chance(0.35)) {
+          const res = tryAccept('strike', [m, rng.pick(whetstones)]);
+          if (res) return res;
+        }
+      }
       const res =
         lithics.length > 0 && rng.chance(0.6)
           ? tryAccept('strike', [m, rng.pick(lithics)])
@@ -857,20 +985,68 @@ function pickExperimentCandidate(
       if (res) return res;
     }
 
-    // Medium-heat pyrolysis, ceramics, kiln, cooking
+    // Medium-heat pyrolysis, ceramics, kiln, cooking, food preservation, granary
     if (availableHeat > 0 && rng.chance(0.6)) {
-      if (!state.biome.hasKiln && containers.length > 0 && lithics.length > 0 && rng.chance(0.6)) {
-        const res = tryAccept('heat', [rng.pick(containers), rng.pick(lithics)]);
-        if (res) return res;
+      if (!state.biome.hasKiln && isLegacyMock && lithics.length > 0 && rng.chance(0.6)) {
+        if (containers.length > 0 && rng.chance(0.65)) {
+          const res = tryAccept('heat', [rng.pick(containers), rng.pick(lithics)]);
+          if (res) return res;
+        }
+        if (clays.length > 0) {
+          const res = tryAccept('heat', [rng.pick(clays), rng.pick(lithics)]);
+          if (res) return res;
+        }
+      } else if (!state.biome.hasKiln && !isLegacyMock && rng.chance(0.7)) {
+        if (containers.length > 0 && bellowsPool.length > 0) {
+          const res = tryAccept('heat', [rng.pick(containers), rng.pick(bellowsPool)]);
+          if (res) return res;
+        }
+        if (shapedClays.length > 0) {
+          const res = tryAccept('heat', [rng.pick(shapedClays)]);
+          if (res) return res;
+        }
+        if (clays.length > 0 && woods.length > 0 && containers.length === 0) {
+          const res = tryAccept('rub', [rng.pick(clays), rng.pick(woods)]);
+          if (res) return res;
+        }
+        if (curedHides.length > 0 && woods.length > 0 && bellowsPool.length === 0) {
+          const heavyWoods = woods.filter((w) => w.item.properties.weight >= 4);
+          if (heavyWoods.length > 0) {
+            const res = tryAccept('bind', [rng.pick(curedHides), rng.pick(heavyWoods)]);
+            if (res) return res;
+          }
+        }
+        if (hides.length > 0 && lithics.length > 0 && curedHides.length === 0) {
+          const res = tryAccept('rub', [rng.pick(hides), rng.pick(lithics)]);
+          if (res) return res;
+        }
       }
-      const branch = rng.int(0, 3);
-      if (branch === 0 && clays.length > 0) {
-        const res = tryAccept('heat', [rng.pick(clays)]);
+      if (
+        catalog.baseById.has('wild_grain') &&
+        containers.length > 0 &&
+        woods.length > 0 &&
+        rng.chance(0.35)
+      ) {
+        const heavyWoods = woods.filter((w) => w.item.properties.weight >= 4);
+        if (heavyWoods.length > 0) {
+          const res = tryAccept('bind', [rng.pick(containers), rng.pick(heavyWoods)]);
+          if (res) return res;
+        }
+      }
+      const hasPreservation = catalog.baseById.has('wild_grain');
+      const maxBranch = doughs.length > 0 ? 5 : hasPreservation ? 4 : 3;
+      const branch = rng.int(0, maxBranch);
+      if (branch === 0 && (isLegacyMock ? clays.length > 0 : shapedClays.length > 0)) {
+        const res = tryAccept('heat', [rng.pick(isLegacyMock ? clays : shapedClays)]);
         if (res) return res;
       } else if (branch === 1 && woods.length > 0) {
         const res = tryAccept('heat', [rng.pick(woods)]);
         if (res) return res;
       } else if (branch === 2 && fleshes.length > 0) {
+        if (hasPreservation && rng.chance(0.45)) {
+          const res = tryAccept('heat', [rng.pick(fleshes)]);
+          if (res) return res;
+        }
         if (containers.length > 0 && plants.length > 0 && rng.chance(0.5)) {
           const res = tryAccept('cook', [rng.pick(fleshes), rng.pick(plants), rng.pick(containers)]);
           if (res) return res;
@@ -880,14 +1056,34 @@ function pickExperimentCandidate(
             ? tryAccept('cook', [rng.pick(fleshes), rng.pick(plants)])
             : tryAccept('cook', [rng.pick(fleshes)]);
         if (res) return res;
-      } else if (clays.length > 0) {
+      } else if (branch === 5 && doughs.length > 0) {
+        const res = tryAccept('cook', [rng.pick(doughs)]);
+        if (res) return res;
+      } else if (branch === 4 && plants.length > 0) {
+        if (herbsPool.length > 0 && containers.length > 0 && rng.chance(0.45)) {
+          const res = tryAccept('cook', [rng.pick(herbsPool), rng.pick(containers)]);
+          if (res) return res;
+        }
+        const res = tryAccept('heat', [rng.pick(plants)]);
+        if (res) return res;
+      } else if (clays.length > 0 && state.biome.hasKiln && rng.chance(0.35)) {
         const res = tryAccept('heat', [rng.pick(clays)]);
+        if (res) return res;
+      } else if (sands.length > 0 && state.biome.hasKiln && rng.chance(0.25)) {
+        const res = tryAccept('heat', [rng.pick(sands)]);
         if (res) return res;
       }
     }
 
-    // Cold / mechanical crafting (stone tools, cordage, garments, shelter, fire)
-    const mech = rng.int(0, 5);
+    // Cold / mechanical crafting (stone/bone tools, bow, flour, masonry, cordage, garments, shelter)
+    const hasExtraMech =
+      !isLegacyMock &&
+      (grains.length > 0 ||
+        bones.length > 0 ||
+        clays.length > 0 ||
+        flours.length > 0 ||
+        (state.highestTierReached >= 3 && catalog.baseById.has('quartz_sand')));
+    const mech = rng.int(0, hasExtraMech ? 12 : 5);
     if (mech === 0 && bladeHeads.length > 0 && shafts.length > 0 && fibers.length > 0) {
       const res = tryAccept('bind', [rng.pick(bladeHeads), rng.pick(shafts), rng.pick(fibers)]);
       if (res) return res;
@@ -905,9 +1101,84 @@ function pickExperimentCandidate(
         ? tryAccept('strike', [rng.pick(lithics), rng.pick(lithics)])
         : tryAccept('strike', [rng.pick(lithics)]);
       if (res) return res;
-    } else if (mech === 5 && woods.length > 0 && rng.chance(0.28 + ctx.config.experimentBaseChance * 0.7)) {
-      const res = tryAccept('rub', [rng.pick(woods), rng.pick(woods)]);
+    } else if (mech === 5 && woods.length > 0) {
+      if (isLegacyMock) {
+        if (rng.chance(0.28 + ctx.config.experimentBaseChance * 0.7)) {
+          const res = tryAccept('rub', [rng.pick(woods), rng.pick(woods)]);
+          if (res) return res;
+        }
+      } else if (rawFibers.length > 0) {
+        const res = tryAccept('rub', [rng.pick(woods), rng.pick(rawFibers)]);
+        if (res) return res;
+      }
+    } else if (mech === 6 && grains.length > 0 && lithics.length > 0) {
+      const res = tryAccept('rub', [rng.pick(grains), rng.pick(lithics)]);
       if (res) return res;
+    } else if (mech === 7 && bones.length > 0 && lithics.length > 0) {
+      const heavyWoods = woods.filter((w) => w.item.properties.weight >= 4);
+      if (heavyWoods.length > 0 && rng.chance(0.35)) {
+        const res = tryAccept('bind', [rng.pick(heavyWoods), rng.pick(bones)]);
+        if (res) return res;
+      }
+      if (bladeHeads.length > 0 && fibers.length > 0 && rng.chance(0.45)) {
+        const res = tryAccept('bind', [rng.pick(bladeHeads), rng.pick(bones), rng.pick(fibers)]);
+        if (res) return res;
+      }
+      const res = tryAccept('strike', [rng.pick(bones), rng.pick(lithics)]);
+      if (res) return res;
+    } else if (mech === 8) {
+      if (clays.length > 0 && woods.length > 0 && rng.chance(0.5)) {
+        const res = tryAccept('rub', [rng.pick(clays), rng.pick(woods)]);
+        if (res) return res;
+      }
+      if (curedHides.length > 0 && woods.length > 0) {
+        const res = tryAccept('bind', [rng.pick(curedHides), rng.pick(woods)]);
+        if (res) return res;
+      }
+      if (lithics.length >= 1 && woods.length > 0) {
+        const l = rng.pick(lithics);
+        const res = tryAccept('bind', [l, l, rng.pick(woods)]);
+        if (res) return res;
+      }
+    } else if (mech === 9 && flours.length > 0 && plants.length > 0) {
+      const res = tryAccept('rub', [rng.pick(flours), rng.pick(plants)]);
+      if (res) return res;
+    } else if (mech === 10 && (plants.length > 0 || milks.length > 0)) {
+      if (milks.length > 0 && containers.length > 0 && rng.chance(0.65)) {
+        const res = tryAccept('rub', [rng.pick(milks), rng.pick(containers)]);
+        if (res) return res;
+      }
+      if (plants.length > 0 && containers.length > 0 && rng.chance(0.5)) {
+        const res = tryAccept('rub', [rng.pick(plants), rng.pick(containers)]);
+        if (res) return res;
+      }
+      if (plants.length > 0) {
+        const res = tryAccept('rub', [rng.pick(plants), rng.pick(plants)]);
+        if (res) return res;
+      }
+    } else if (mech === 11 && sands.length > 0) {
+      if (clays.length > 0 && rng.chance(0.5)) {
+        const res = tryAccept('rub', [rng.pick(clays), rng.pick(sands)]);
+        if (res) return res;
+      }
+      if (lithics.length > 0) {
+        const res = tryAccept('rub', [rng.pick(lithics), rng.pick(sands)]);
+        if (res) return res;
+      }
+    } else if (mech === 12) {
+      if (dressedStones.length > 0 && mortars.length > 0 && rng.chance(0.5)) {
+        const ds = rng.pick(dressedStones);
+        const res = tryAccept('bind', [ds, ds, rng.pick(mortars)]);
+        if (res) return res;
+      }
+      if (clays.length > 0 && styluses.length > 0 && rng.chance(0.5)) {
+        const res = tryAccept('strike', [rng.pick(clays), rng.pick(styluses)]);
+        if (res) return res;
+      }
+      if (curedHides.length > 0 && tablets.length > 0) {
+        const res = tryAccept('bind', [rng.pick(curedHides), rng.pick(tablets)]);
+        if (res) return res;
+      }
     }
   }
 
@@ -1060,7 +1331,8 @@ export function executeAgentDecision(
             return catalog.lithicIds[r - fiberW]!;
           };
 
-          addStock(state, pickFromPool(rng.int(0, totalW - 1)), baseAmount, config);
+          const pickedId = pickFromPool(rng.int(0, totalW - 1));
+          addStock(state, pickedId, baseAmount, config);
           if (totalW > 1 && rng.chance(0.5)) {
             addStock(
               state,
@@ -1069,7 +1341,40 @@ export function executeAgentDecision(
               config,
             );
           }
+
+          if (catalog.woodIds.includes(pickedId) && state.map && state.settlements?.[0]) {
+            const s0 = state.settlements[0]!;
+            const tile = state.map.tiles[s0.y * state.map.width + s0.x];
+            if (tile) {
+              tile.woodDensity = Math.max(
+                0.15,
+                Math.round((tile.woodDensity - 0.015) * 100) / 100,
+              );
+            }
+          }
         }
+      }
+
+      const farmTool = getBestToolCached(agent, state, cache, 'farming');
+      const farmEff = farmTool ? farmTool.score : 1.0;
+
+      if (
+        state.season === 'spring' &&
+        (state.biome.stocks['wild_grain'] ?? 0) >= 2 &&
+        (state.biome.plantedCrops ?? 0) < Math.max(4, aliveAgents.length)
+      ) {
+        const plotsToSow =
+          farmEff >= 1.45 && (state.biome.stocks['wild_grain'] ?? 0) >= 3 ? 2 : 1;
+        consumeStock(state, 'wild_grain', plotsToSow);
+        state.biome.plantedCrops = (state.biome.plantedCrops ?? 0) + plotsToSow;
+      } else if (
+        state.season === 'summer' &&
+        (state.biome.plantedCrops ?? 0) > 0 &&
+        farmEff >= 1.45 &&
+        (state.biome.cropCareBonus ?? 0) < 2 &&
+        rng.chance(0.35)
+      ) {
+        state.biome.cropCareBonus = (state.biome.cropCareBonus ?? 0) + 1;
       }
 
       if (tool && rng.chance(0.45)) {
@@ -1083,12 +1388,20 @@ export function executeAgentDecision(
       const tool = getBestToolCached(agent, state, cache, 'hunting');
       const huntEff = tool ? tool.score : 1;
       const isCooperativeBand = huntingBandCount >= 2;
+      const mainTile =
+        state.map && state.settlements?.[0]
+          ? state.map.tiles[state.settlements[0].y * state.map.width + state.settlements[0].x]
+          : undefined;
+      const wildlifeFactor = mainTile ? mainTile.wildlifeDensity ?? 1.0 : 1.0;
 
       let successChance = config.huntBaseSuccessChance;
       if (agent.traits.includes('hunter')) successChance += 0.2;
       successChance += (huntEff - 1) * 0.2;
       if (isCooperativeBand) successChance += config.huntCooperationBonus;
       if (state.season === 'winter') successChance *= config.huntWinterMultiplier;
+      if (wildlifeFactor < 0.65) {
+        successChance *= Math.max(0.4, wildlifeFactor + 0.3);
+      }
       if (agent.energy < 20) successChance *= 0.7;
       successChance = Math.min(0.95, Math.max(0.1, successChance));
 
@@ -1101,6 +1414,44 @@ export function executeAgentDecision(
         const hideId = catalog.hideIds[0];
         if (fleshId) addStock(state, fleshId, meatYield, config);
         if (hideId) addStock(state, hideId, 1, config);
+        if (catalog.baseById.has('bone')) addStock(state, 'bone', 1, config);
+
+        if (mainTile) {
+          mainTile.wildlifeDensity = Math.max(
+            0.1,
+            Math.round(((mainTile.wildlifeDensity ?? 1.0) - 0.04) * 100) / 100,
+          );
+        }
+
+        // Rzadka szansa na schwytanie i udomowienie młodych zwierząt (pasterstwo)
+        const maxHerd = Math.max(6, (state.biome.shelterCount + 1) * 4);
+        const currentHerd = state.biome.livestockCount ?? 0;
+        const hasSnare =
+          (cache.storeCountsById.get('snare_trap') ?? 0) > 0 ||
+          agent.inventory.some((i) => i.id === 'snare_trap');
+        const tameChance = hasSnare ? 0.06 : 0.025;
+        if (
+          state.season !== 'winter' &&
+          currentHerd < maxHerd &&
+          catalog.baseById.has('milk') &&
+          rng.chance(tameChance)
+        ) {
+          const grainFeed = state.biome.stocks['wild_grain'] ?? 0;
+          const berryFeed = state.biome.stocks['berries'] ?? 0;
+          if (grainFeed >= 2 || berryFeed >= 2) {
+            if (grainFeed >= 2) consumeStock(state, 'wild_grain', 2);
+            else consumeStock(state, 'berries', 2);
+            state.biome.livestockCount = currentHerd + 1;
+            emitEvent(
+              'domestication',
+              3,
+              [agent.id],
+              [agent.name],
+              `${agent.name} schwytał podczas łowów młode zwierzę i oswoił je w zagrodzie (stado: ${state.biome.livestockCount} szt.).`,
+              { populationAlive: aliveAgents.length },
+            );
+          }
+        }
 
         if (isCooperativeBand) {
           const partners = huntingBandAgents.filter((p) => p.id !== agent.id);
@@ -1154,13 +1505,14 @@ export function executeAgentDecision(
 
       const clayW = catalog.clayIds.length * 36;
       const coalW = catalog.coalIds.length * 24;
+      const sandW = catalog.baseById.has('quartz_sand') && (state.biome.hasKiln || mineEff >= 1.25) ? 14 : 0;
       const shallowUnit = state.biome.hasKiln ? Math.round(18 * mineEff) : mineEff >= 1.25 ? Math.round(12 * mineEff) : 6;
       const shallowW = catalog.shallowOreIds.length * shallowUnit;
       const deepUnlocked =
         state.highestTierReached >= 3 || mineEff >= config.deepOreMiningEfficiencyThreshold;
       const deepUnit = deepUnlocked ? Math.round(16 * mineEff) : 0;
       const deepW = catalog.deepOreIds.length * deepUnit;
-      const totalW = clayW + coalW + shallowW + deepW;
+      const totalW = clayW + coalW + sandW + shallowW + deepW;
 
       if (totalW > 0) {
         let roll = rng.range(0, totalW);
@@ -1173,11 +1525,16 @@ export function executeAgentDecision(
             picked = catalog.coalIds[Math.floor(roll / 24)]!;
           } else {
             roll -= coalW;
-            if (roll < shallowW) {
-              picked = catalog.shallowOreIds[Math.floor(roll / shallowUnit)]!;
+            if (roll < sandW) {
+              picked = 'quartz_sand';
             } else {
-              roll -= shallowW;
-              picked = catalog.deepOreIds[Math.min(catalog.deepOreIds.length - 1, Math.floor(roll / deepUnit))]!;
+              roll -= sandW;
+              if (roll < shallowW) {
+                picked = catalog.shallowOreIds[Math.floor(roll / shallowUnit)]!;
+              } else {
+                roll -= shallowW;
+                picked = catalog.deepOreIds[Math.min(catalog.deepOreIds.length - 1, Math.floor(roll / deepUnit))]!;
+              }
             }
           }
         }
@@ -1202,6 +1559,30 @@ export function executeAgentDecision(
 
     case 'craft_known': {
       agent.energy = Math.max(0, agent.energy - 10);
+
+      // Naprawa zużytego narzędzia w ekwipunku lub magazynie (jeśli mamy patyk/drewno)
+      const repairTarget =
+        agent.inventory.find(
+          (item) =>
+            (item.traits.includes('hafted_tool') || item.traits.includes('ranged_weapon')) &&
+            item.maxDurability > 0 &&
+            item.durability <= item.maxDurability * 0.35,
+        ) ??
+        state.biome.communalStore.find(
+          (item) =>
+            (item.traits.includes('hafted_tool') || item.traits.includes('ranged_weapon')) &&
+            item.maxDurability > 0 &&
+            item.durability <= item.maxDurability * 0.35,
+        );
+      if (repairTarget && ((state.biome.stocks['stick'] ?? 0) > 0 || (state.biome.stocks['wood'] ?? 0) > 0)) {
+        if ((state.biome.stocks['stick'] ?? 0) > 0) {
+          consumeStock(state, 'stick', 1);
+        } else {
+          consumeStock(state, 'wood', 1);
+        }
+        repairTarget.durability = repairTarget.maxDurability;
+      }
+
       let record = decision.craftRecipeId
         ? trackers.discoveryByRecipeId.get(decision.craftRecipeId)
         : undefined;
@@ -1268,20 +1649,22 @@ export function executeAgentDecision(
       if (result.success && result.item && result.recipe) {
         const existingRec = trackers.discoveryByRecipeId.get(result.recipe.id);
         const isNewBreakthrough = !existingRec || !existingRec.isCurrentlyKnown;
-        if (isNewBreakthrough && config.experimentBaseChance < 0.5) {
+        if (isNewBreakthrough && config.experimentBaseChance < 0.25) {
           const role = catalog.getItemRole(result.item);
-          let breakthroughChance = 0.65;
+          let breakthroughChance = 0.60 + agent.curiosity * 0.015;
           if (role === 'campfire') {
             breakthroughChance =
-              0.16 +
+              0.18 +
               agent.curiosity * 0.015 +
               (state.temperature <= config.winterColdDesperationTemp ? 0.16 : 0);
           } else if (result.recipe.outputTier === 2) {
-            breakthroughChance = 0.58 + agent.curiosity * 0.02;
+            breakthroughChance = 0.52 + agent.curiosity * 0.015;
           } else if (result.recipe.outputTier === 3) {
-            breakthroughChance = 0.52 + agent.curiosity * 0.02;
-          } else if (result.recipe.outputTier >= 4) {
-            breakthroughChance = 0.25 + agent.curiosity * 0.015;
+            breakthroughChance = 0.45 + agent.curiosity * 0.015;
+          } else if (result.recipe.outputTier === 4) {
+            breakthroughChance = 0.32 + agent.curiosity * 0.015;
+          } else if (result.recipe.outputTier >= 5) {
+            breakthroughChance = 0.24 + agent.curiosity * 0.015;
           }
           if (!rng.chance(Math.min(0.95, breakthroughChance))) {
             break;
@@ -1294,6 +1677,9 @@ export function executeAgentDecision(
         }
         catalog.getItemRole(result.item);
         storeCraftedItem(agent, result.item, state, catalog, config, cache);
+        if (isNewBreakthrough) {
+          agent.lastDiscoveryTick = state.totalTicks;
+        }
         registerDiscoveryAndLearn(
           agent,
           result.item,

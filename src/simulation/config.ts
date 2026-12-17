@@ -215,7 +215,7 @@ export const BALANCE_CONFIG: BalanceConfig = {
 
   // Experimentation & knowledge
   experimentBaseChance: 0.055,
-  inventiveExperimentBonus: 13,
+  inventiveExperimentBonus: 8,
   winterColdDesperationTemp: 2,
   winterColdDesperationBonus: 26,
   knowledgeTransmissionBase: 0.22,
@@ -231,9 +231,9 @@ export const BALANCE_CONFIG: BalanceConfig = {
   oldAgeMidTickDeathChance: 0.028,
   oldAgeHighTickDeathChance: 0.075,
   fertileMinAge: 17,
-  fertileMaxAgeFemale: 42,
-  fertileMaxAgeMale: 46,
-  birthBaseChancePerSeason: 0.21,
+  fertileMaxAgeFemale: 45,
+  fertileMaxAgeMale: 48,
+  birthBaseChancePerSeason: 0.25,
   birthMaxHunger: 52,
   birthMinWarmth: 48,
   baseCarryingCapacity: 11,

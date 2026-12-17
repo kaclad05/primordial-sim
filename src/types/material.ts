@@ -5,8 +5,9 @@
  * - 2: ceramika, węgiel drzewny, piec hutniczy
  * - 3: miedź, cyna, brąz
  * - 4: żelazo dymarskie i kute narzędzia żelazne
+ * - 5: szkło, koło, budownictwo kamienne i pismo (Epoka Klasyczna)
  */
-export type TechTier = 0 | 1 | 2 | 3 | 4;
+export type TechTier = 0 | 1 | 2 | 3 | 4 | 5;
 
 /**
  * Emergentne cechy fizyczne i strukturalne materiałów oraz artefaktów.
@@ -20,6 +21,10 @@ export type MaterialTrait =
   | 'organic_flesh'
   | 'organic_plant'
   | 'hide'
+  | 'osseous'
+  | 'siliceous'
+  | 'grain'
+  | 'preserved_food'
   | 'metallic_ore'
   | 'refined_metal'
   | 'cupreous'
@@ -32,8 +37,19 @@ export type MaterialTrait =
   | 'bound_haft'
   | 'blade_head'
   | 'hafted_tool'
+  | 'ranged_weapon'
   | 'garment'
-  | 'shelter';
+  | 'shelter'
+  | 'granary'
+  | 'masonry'
+  | 'wheeled_transport'
+  | 'written_record'
+  | 'vitreous'
+  | 'medicinal'
+  | 'morale'
+  | 'lighting'
+  | 'bellows'
+  | 'hearth';
 
 /**
  * Wektor właściwości fizycznych materiału lub przedmiotu w skali 0–10.
@@ -65,6 +81,8 @@ export interface ItemEfficiency {
   woodcutting: number;
   /** Mnożnik skuteczności wydobycia rud i minerałów (>= 1.0) */
   mining: number;
+  /** Mnożnik skuteczności rolnictwa i zbiorów (>= 1.0) */
+  farming?: number;
   /** Punkty ochrony przed mrozem i wychłodzeniem (0–45) */
   winterSurvival: number;
   /** Redukcja głodu przy spożyciu (0–70) */
@@ -97,4 +115,6 @@ export interface Item extends Material {
   efficiency: ItemEfficiency;
   recipeId?: string;
   components?: string[];
+  /** Wiek przedmiotu w tickach (do śledzenia psucia się żywności) */
+  ageTicks?: number;
 }

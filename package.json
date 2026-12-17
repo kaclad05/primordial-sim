@@ -6,6 +6,7 @@
   "scripts": {
     "sim": "tsx src/cli/index.ts",
     "benchmark": "tsx src/cli/benchmark.ts",
+    "ui": "tsx src/ui/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

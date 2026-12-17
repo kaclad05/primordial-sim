@@ -42,7 +42,7 @@ export const CAUSE_OF_DEATH_PL: Record<CauseOfDeath, string> = {
 };
 
 /**
- * Polskie nazwy epok technologicznych według poziomu TechTier (0–4).
+ * Polskie nazwy epok technologicznych według poziomu TechTier (0–5).
  */
 export const ERA_NAME_PL: Record<TechTier, string> = {
   0: 'Epoka Pierwotna',
@@ -50,6 +50,7 @@ export const ERA_NAME_PL: Record<TechTier, string> = {
   2: 'Epoka Ceramiki',
   3: 'Epoka Brązu',
   4: 'Epoka Żelaza',
+  5: 'Epoka Klasyczna',
 };
 
 export function getSeasonNamePl(season: Season): string {

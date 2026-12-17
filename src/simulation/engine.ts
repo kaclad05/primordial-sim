@@ -16,6 +16,8 @@ import { type PlannedDecision, type SimulationContext, executeAgentDecision, pla
 import { BALANCE_CONFIG, type BalanceConfig } from './config';
 import { NameRegistry } from './names';
 import { SeededRNG } from './rng';
+import { processHealthAndDiseases } from './society';
+import { initializeWorldSettlements, stepWorldMapAndSettlements } from './worldMap';
 import {
   type MaterialCatalog,
   SEASONS,
@@ -92,6 +94,7 @@ export class SimulationEngine {
     const nameRegistry = new NameRegistry();
     const catalog = buildMaterialCatalog(this.craftingEngine);
     const trackers = createSummaryTrackers(initialPopulation);
+    const mode = this.simConfig.mode ?? 'world';
     const state = createInitialWorldState(
       seedStr,
       initialPopulation,
@@ -101,6 +104,9 @@ export class SimulationEngine {
       nameRegistry,
       nextAgentId,
     );
+    if (mode === 'world') {
+      initializeWorldSettlements(state, rng, this.balance);
+    }
 
     let seasonEvents: ChronicleEvent[] = [];
 
@@ -176,6 +182,19 @@ export class SimulationEngine {
             cache,
           );
 
+          processHealthAndDiseases(
+            state,
+            aliveAtStart,
+            rng,
+            this.balance,
+            cache,
+            emitEvent,
+          );
+
+          if (mode === 'world' && tickInSeason === 1) {
+            stepWorldMapAndSettlements(state, rng, this.balance, emitEvent);
+          }
+
           // Plan decisions (identifying cooperative hunting bands) using indexed array
           plans.length = aliveStartCount;
           orderIndices.length = aliveStartCount;
@@ -250,6 +269,9 @@ export class SimulationEngine {
               }
               if (agent.traits.includes('resilient')) {
                 warmthLoss *= 0.8;
+              }
+              if (agent.age < 6 && state.biome.shelterCount === 0 && state.biome.activeFireTicks === 0) {
+                warmthLoss *= 1.2;
               }
 
               const garmentProtection =
@@ -401,9 +423,14 @@ export class SimulationEngine {
       ceramicsDiscoveredYear: trackers.ceramicsDiscoveredYear,
       bronzeDiscoveredYear: trackers.bronzeDiscoveredYear,
       ironDiscoveredYear: trackers.ironDiscoveredYear,
+      classicalDiscoveredYear: trackers.classicalDiscoveredYear,
       deathsByCause: { ...trackers.deathsByCause },
       technologiesLostCount: trackers.technologiesLostCount,
       technologiesRediscoveredCount: trackers.technologiesRediscoveredCount,
+      settlementsFoundedCount: state.settlements ? state.settlements.length : undefined,
+      activeSettlementsCount: state.settlements
+        ? state.settlements.filter((s) => !s.isAbandoned).length
+        : undefined,
     };
 
     return {
@@ -462,6 +489,52 @@ export class SimulationEngine {
             other.relationships[giver.id] = Math.min(100, (other.relationships[giver.id] ?? 0) + 10);
           }
           break;
+        }
+      }
+    }
+
+    // 1b. Active mentoring: masters teach apprentices (especially children and youths)
+    if (state.tickInSeason === 3) {
+      const teachers = alive.filter(
+        (a) => a.age >= 16 && a.hunger < 58 && a.knownRecipes.length > 0,
+      );
+      if (teachers.length > 0) {
+        const teacher = rng.pick(teachers);
+        const teachChance =
+          this.balance.knowledgeTransmissionBase *
+          (0.65 +
+            (teacher.traits.includes('mentor') ? 0.5 : 0) +
+            (teacher.role === 'elder' ? 0.35 : 0));
+        if (rng.chance(teachChance)) {
+          const candidates = alive.filter(
+            (s) =>
+              s.id !== teacher.id &&
+              s.age >= 10 &&
+              s.hunger < 65 &&
+              teacher.knownRecipes.some((r) => !s.knownRecipes.includes(r)),
+          );
+          if (candidates.length > 0) {
+            const childStudent = candidates.find((s) => s.parentIds?.includes(teacher.id));
+            const student = childStudent ?? rng.pick(candidates);
+            const missing = teacher.knownRecipes.filter((r) => !student.knownRecipes.includes(r));
+            if (missing.length > 0) {
+              const recipeId = rng.pick(missing);
+              student.knownRecipes.push(recipeId);
+              teacher.relationships[student.id] = Math.min(100, (teacher.relationships[student.id] ?? 0) + 8);
+              student.relationships[teacher.id] = Math.min(100, (student.relationships[teacher.id] ?? 0) + 12);
+              const rec = trackers.discoveryByRecipeId.get(recipeId);
+              if (rec && rec.tier >= 2 && rng.chance(0.45)) {
+                emitEvent(
+                  'cooperation',
+                  3,
+                  [teacher.id, student.id],
+                  [teacher.name, student.name],
+                  `${teacher.name} przekazał ${student.name} tajniki rzemiosła: ${rec.itemNamePl}.`,
+                  { itemId: rec.itemId, itemNamePl: rec.itemNamePl, tier: rec.tier },
+                );
+              }
+            }
+          }
         }
       }
     }
@@ -624,6 +697,8 @@ export class SimulationEngine {
       traits: pickTraits(rng, rng.chance(0.4) ? 2 : 1),
       status: 'alive',
       inventory: [],
+      parentIds: [mother.id, father.id],
+      settlementId: mother.settlementId,
     };
 
     for (const villager of alive) {

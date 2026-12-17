@@ -538,11 +538,12 @@ describe('parseCliArgs', () => {
       years: 50,
       seed: 'primordial-1',
       speed: 'instant',
+      mode: 'world',
       help: false,
     });
   });
 
-  it('poprawnie parsuje --years, --seed, --speed, --export oraz składnię z "="', () => {
+  it('poprawnie parsuje --years, --seed, --speed, --mode, --export oraz składnię z "="', () => {
     expect(
       parseCliArgs([
         '--years',
@@ -551,6 +552,8 @@ describe('parseCliArgs', () => {
         'zima-77',
         '--speed',
         'story',
+        '--mode',
+        'classic',
         '--export',
         'out/kronika.md',
       ]),
@@ -558,6 +561,7 @@ describe('parseCliArgs', () => {
       years: 100,
       seed: 'zima-77',
       speed: 'story',
+      mode: 'classic',
       exportPath: 'out/kronika.md',
       help: false,
     });
@@ -568,6 +572,7 @@ describe('parseCliArgs', () => {
       years: 30,
       seed: 'alpha',
       speed: 'instant',
+      mode: 'world',
       help: true,
     });
   });

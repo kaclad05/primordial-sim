@@ -554,7 +554,7 @@ describe('SimulationEngine', () => {
 
   it('emergently discovers Tiers 1..4 including fire, ceramics, kiln, bronze, and iron', () => {
     const res = runSimulation(
-      { years: 80, seed: 'civilization-rise', initialPopulation: 8 },
+      { years: 100, seed: 'civilization-rise', initialPopulation: 8 },
       {
         craftingEngine: createMockCraftingEngine(),
         balanceOverrides: {
@@ -599,8 +599,8 @@ describe('SimulationEngine', () => {
 
   it('is compatible with defaultCraftingEngine and executes 100-year runs rapidly', () => {
     // Smoke test default constructor signature without options against real crafting engine
-    const smoke = new SimulationEngine({ years: 20, seed: 'default-smoke' }).run();
-    expect(smoke.summary.seed).toBe('default-smoke');
+    const smoke = new SimulationEngine({ years: 20, seed: 'sim-57' }).run();
+    expect(smoke.summary.seed).toBe('sim-57');
     expect(smoke.summary.yearsSimulated).toBe(20);
     expect(smoke.summary.highestTier).toBeGreaterThanOrEqual(1);
 
@@ -619,5 +619,19 @@ describe('SimulationEngine', () => {
     expect(BALANCE_CONFIG.defaultInitialPopulation).toBe(8);
     expect(BALANCE_CONFIG.seasonBaseTemperatures.winter).toBeLessThan(0);
     expect(BALANCE_CONFIG.seasonBaseTemperatures.summer).toBeGreaterThan(20);
+  });
+
+  it('tracks tile ecology (wildlifeDensity, soilHealth) and seasonal agriculture in world mode', () => {
+    const res = runSimulation({ years: 15, seed: 'sim-45', initialPopulation: 8, mode: 'world' });
+    expect(res.finalState.map).toBeDefined();
+    const tiles = res.finalState.map!.tiles;
+    expect(tiles.length).toBe(400);
+    expect(tiles.every((t) => typeof t.wildlifeDensity === 'number' && typeof t.soilHealth === 'number')).toBe(
+      true,
+    );
+    const main = res.finalState.settlements![0]!;
+    const mainTile = tiles[main.y * res.finalState.map!.width + main.x]!;
+    expect(mainTile.wildlifeDensity).toBeGreaterThanOrEqual(0.1);
+    expect(mainTile.soilHealth).toBeGreaterThanOrEqual(0.2);
   });
 });

@@ -18,6 +18,20 @@ export interface BiomeResources {
   shelterCount: number;
   /** Czy osada posiada piec hutniczy */
   hasKiln: boolean;
+  /** Obsiane pola zbóż oczekujące na jesienne żniwa */
+  plantedCrops?: number;
+  /** Liczba zbudowanych spichlerzy chroniących zapasy */
+  granaryCount?: number;
+  /** Liczba kamiennych budowli (Tier 5) */
+  stoneBuildingCount?: number;
+  /** Liczba wozów / transportu kołowego (Tier 5) */
+  cartCount?: number;
+  /** Czy osada posiada zapisane tabliczki/archiwum chroniące wiedzę */
+  hasWrittenRecords?: boolean;
+  /** Liczba udomowionych zwierząt w stadzie osady */
+  livestockCount?: number;
+  /** Sezonowy bonus pielęgnacji upraw (np. deszcz latem, nawóz) */
+  cropCareBonus?: number;
 }
 
 export interface DiscoveryRecord {
@@ -31,6 +45,42 @@ export interface DiscoveryRecord {
   isCurrentlyKnown: boolean;
   lostCount: number;
   rediscoveredCount: number;
+}
+
+export type TileBiome = 'forest' | 'plains' | 'hills' | 'mountains' | 'river';
+
+export interface WorldTile {
+  x: number;
+  y: number;
+  biome: TileBiome;
+  fertility: number;
+  woodDensity: number;
+  oreRichness: number;
+  sandRichness: number;
+  /** Aktualna gęstość zwierzyny łownej na kafelku (0.05–1.5) */
+  wildlifeDensity?: number;
+  /** Aktualna żyzność gleby na kafelku po uprawie/ugorowaniu (0.1–1.5) */
+  soilHealth?: number;
+  settlementId?: string;
+}
+
+export interface Settlement {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  tileBiome: TileBiome;
+  foundedYear: number;
+  biome: BiomeResources;
+  highestTierReached: TechTier;
+  relations: Record<string, number>;
+  isAbandoned: boolean;
+}
+
+export interface WorldMap {
+  width: number;
+  height: number;
+  tiles: WorldTile[];
 }
 
 export interface WorldState {
@@ -49,12 +99,18 @@ export interface WorldState {
   highestTierReached: TechTier;
   isExtinct: boolean;
   extinctionYear?: number;
+  /** Mapa 2D i osady w trybie świata */
+  map?: WorldMap;
+  settlements?: Settlement[];
 }
+
+export type SimulationMode = 'world' | 'classic';
 
 export interface SimulationConfig {
   years: number;
   seed: string | number;
   initialPopulation?: number;
+  mode?: SimulationMode;
   onSeasonEnd?: (state: WorldState, seasonEvents: ChronicleEvent[]) => void;
 }
 
@@ -70,9 +126,12 @@ export interface SimulationSummary {
   ceramicsDiscoveredYear?: number;
   bronzeDiscoveredYear?: number;
   ironDiscoveredYear?: number;
+  classicalDiscoveredYear?: number;
   deathsByCause: Record<CauseOfDeath, number>;
   technologiesLostCount: number;
   technologiesRediscoveredCount: number;
+  settlementsFoundedCount?: number;
+  activeSettlementsCount?: number;
 }
 
 export interface SimulationResult {

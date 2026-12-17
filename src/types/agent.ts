@@ -15,6 +15,15 @@ export type AgentTrait =
   | 'resilient'
   | 'mentor';
 
+export type AgentRole = 'generalist' | 'hunter' | 'smith' | 'farmer' | 'herbalist' | 'elder';
+
+export interface AgentExperience {
+  hunting: number;
+  crafting: number;
+  farming: number;
+  healing: number;
+}
+
 /**
  * Reprezentacja pojedynczego mieszkańca osady.
  */
@@ -55,4 +64,18 @@ export interface Agent {
   causeOfDeath?: CauseOfDeath;
   deathYear?: number;
   inventory: Item[];
+  /** Specjalizacja społeczna wynikająca z doświadczenia i wieku */
+  role?: AgentRole;
+  /** Doświadczenie w głównych dziedzinach */
+  experience?: AgentExperience;
+  /** ID rodziców (do dziedziczenia i więzi rodzinnych) */
+  parentIds?: [string, string];
+  /** Czy agent jest aktualnie chory */
+  isSick?: boolean;
+  /** Czas trwania choroby w tickach */
+  diseaseTicks?: number;
+  /** ID osady, do której należy agent (w trybie świata 2D) */
+  settlementId?: string;
+  /** Tick ostatniego odkrycia technologicznego (do cooldownu eksperymentów) */
+  lastDiscoveryTick?: number;
 }

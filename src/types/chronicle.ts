@@ -20,6 +20,14 @@ export type ChronicleEventType =
   | 'conflict'
   | 'era_dawn'
   | 'milestone'
+  | 'harvest'
+  | 'spoilage'
+  | 'disease'
+  | 'healing'
+  | 'trade'
+  | 'raid'
+  | 'settlement_founded'
+  | 'domestication'
   | 'extinction';
 
 export interface SimulationTimestamp {

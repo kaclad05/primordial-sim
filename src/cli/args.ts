@@ -1,9 +1,11 @@
 export type CliSpeed = 'instant' | 'story';
+export type CliMode = 'world' | 'classic';
 
 export interface CliOptions {
   years: number;
   seed: string;
   speed: CliSpeed;
+  mode: CliMode;
   exportPath?: string;
   help: boolean;
 }
@@ -11,6 +13,7 @@ export interface CliOptions {
 export const DEFAULT_CLI_YEARS = 50;
 export const DEFAULT_CLI_SEED = 'primordial-1';
 export const DEFAULT_CLI_SPEED: CliSpeed = 'instant';
+export const DEFAULT_CLI_MODE: CliMode = 'world';
 
 /**
  * Zwraca sformatowaną instrukcję użycia CLI w języku polskim.
@@ -27,6 +30,7 @@ export function formatCliHelp(): string {
     `  --years <N>              Liczba lat symulacji (dodatnia liczba całkowita, domyślnie: ${DEFAULT_CLI_YEARS})`,
     `  --seed <S>               Ziarno generatora losowego (domyślnie: "${DEFAULT_CLI_SEED}")`,
     `  --speed <instant|story>  Tryb wypisywania kroniki: instant (od razu) lub story (na żywo porami roku; domyślnie: ${DEFAULT_CLI_SPEED})`,
+    `  --mode <world|classic>   Tryb symulacji: world (mapa 2D i wiele osad) lub classic (pojedyncza osada; domyślnie: ${DEFAULT_CLI_MODE})`,
     '  --export <plik.md>       Ścieżka zapisu pełnej kroniki w formacie Markdown',
     '  -h, --help               Wyświetla tę pomoc i kończy działanie',
     '',
@@ -58,6 +62,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
     years: DEFAULT_CLI_YEARS,
     seed: DEFAULT_CLI_SEED,
     speed: DEFAULT_CLI_SPEED,
+    mode: DEFAULT_CLI_MODE,
     help: false,
   };
 
@@ -116,6 +121,18 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
           );
         }
         options.speed = value;
+        break;
+      }
+
+      case '--mode': {
+        const { value, nextIndex } = takeFlagValue(argv, i, '--mode', inlineValue);
+        i = nextIndex;
+        if (value !== 'world' && value !== 'classic') {
+          throw new Error(
+            `Nieprawidłowy tryb --mode ("${value}"): dozwolone wartości to "world" lub "classic".`,
+          );
+        }
+        options.mode = value;
         break;
       }
 

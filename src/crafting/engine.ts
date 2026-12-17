@@ -183,9 +183,9 @@ function performStrike(inputs: Item[], context?: CraftingContext): CraftingResul
   const [a, b] = inputs;
   const nextId = context?.nextInstanceId?.();
 
-  // 1. Krzesanie iskier (twardy kamień >= 8 + materiał łatwopalny >= 6)
+  // 1. Krzesanie iskier (twardy kamień >= 8 + hubka/materiał o wysokiej palności >= 8.5)
   const isHardLithic = (item: Item) => hasTrait(item, 'lithic') && item.properties.hardness >= 8;
-  const isKindling = (item: Item) => item.properties.flammability >= 6;
+  const isKindling = (item: Item) => item.properties.flammability >= 8.5;
 
   if ((isHardLithic(a) && isKindling(b)) || (isHardLithic(b) && isKindling(a))) {
     const kindlingIdx = isHardLithic(a) && isKindling(b) ? 1 : 0;
@@ -285,7 +285,10 @@ function performStrike(inputs: Item[], context?: CraftingContext): CraftingResul
     !hasTrait(item, 'blade_head') &&
     !hasTrait(item, 'hafted_tool');
   const isKnapStriker = (item: Item) =>
-    !hasTrait(item, 'hafted_tool') && item.properties.hardness >= 6 && item.properties.weight >= 3;
+    !hasTrait(item, 'hafted_tool') &&
+    !hasTrait(item, 'refined_metal') &&
+    item.properties.hardness >= 6 &&
+    item.properties.weight >= 3;
 
   let knapTargetIdx = -1;
   const aCanTarget = isBrittleLithicTarget(a) && isKnapStriker(b);
@@ -340,6 +343,200 @@ function performStrike(inputs: Item[], context?: CraftingContext): CraftingResul
       recipeId,
       requiredHeat: 0,
       consumedInputIndices: [knapTargetIdx],
+    });
+  }
+
+  // 4. Zapisywanie glinianych tabliczek (pismo, Tier 5: glina + rylec)
+  const isTabletClay = (item: Item) => hasTrait(item, 'mineral_clay');
+  const isStylus = (item: Item) => item.id === 'stylus';
+
+  let tabletClayIdx = -1;
+  if (isTabletClay(a) && isStylus(b)) {
+    tabletClayIdx = 0;
+  } else if (isTabletClay(b) && isStylus(a)) {
+    tabletClayIdx = 1;
+  }
+
+  if (tabletClayIdx !== -1) {
+    const tablet = buildItem({
+      id: 'clay_tablet',
+      name: 'Clay Tablet',
+      namePl: 'gliniana tabliczka',
+      tier: 5,
+      traits: ['written_record', 'ceramic'],
+      properties: {
+        hardness: 5.5,
+        sharpness: 0,
+        flexibility: 0.5,
+        flammability: 0,
+        conductivity: 2.0,
+        edibility: 0,
+        weight: 2.5,
+      },
+      thermalPoint: 9,
+      recipeId: 'inscribe_tablet',
+      components: inputs.map((item) => item.id).sort(),
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'strike',
+      inputs,
+      item: tablet,
+      recipeId: 'inscribe_tablet',
+      requiredHeat: 0,
+      consumedInputIndices: [tabletClayIdx],
+    });
+  }
+
+  // 4b. Ciosany kamień (twardy kamień + metalowe ostrze, Tier 3)
+  const isMetalChisel = (item: Item) => hasTrait(item, 'refined_metal') && hasTrait(item, 'blade_head');
+  const isRawBuildingStone = (item: Item) =>
+    hasTrait(item, 'lithic') && !hasTrait(item, 'blade_head') && !hasTrait(item, 'hafted_tool') && item.id !== 'dressed_stone' && item.id !== 'whetstone';
+  if ((isRawBuildingStone(a) && isMetalChisel(b)) || (isRawBuildingStone(b) && isMetalChisel(a))) {
+    const stoneIdx = isRawBuildingStone(a) ? 0 : 1;
+    const dressed = buildItem({
+      id: 'dressed_stone',
+      name: 'Dressed Stone',
+      namePl: 'ciosany kamień',
+      tier: 3,
+      traits: ['lithic', 'masonry'],
+      properties: {
+        hardness: 8.5,
+        sharpness: 0.5,
+        flexibility: 0,
+        flammability: 0,
+        conductivity: 1.5,
+        edibility: 0,
+        weight: 6.0,
+      },
+      thermalPoint: 10,
+      recipeId: 'dress_stone',
+      components: [inputs[stoneIdx].id],
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'strike',
+      inputs,
+      item: dressed,
+      recipeId: 'dress_stone',
+      requiredHeat: 0,
+      consumedInputIndices: [stoneIdx],
+    });
+  }
+
+  // 4c. Drewniane koło (drewno + metalowe ostrze, Tier 3)
+  const isWheelWood = (item: Item) =>
+    hasTrait(item, 'ligneous') && item.properties.weight >= 4 && !hasTrait(item, 'shelter') && !hasTrait(item, 'hafted_tool');
+  if ((isWheelWood(a) && isMetalChisel(b)) || (isWheelWood(b) && isMetalChisel(a))) {
+    const woodIdx = isWheelWood(a) ? 0 : 1;
+    const wheel = buildItem({
+      id: 'wooden_wheel',
+      name: 'Wooden Wheel',
+      namePl: 'drewniane koło',
+      tier: 3,
+      traits: ['ligneous', 'wheeled_transport'],
+      properties: {
+        hardness: 5.5,
+        sharpness: 0,
+        flexibility: 2.0,
+        flammability: 5.0,
+        conductivity: 0.5,
+        edibility: 0,
+        weight: 4.5,
+      },
+      thermalPoint: 5,
+      recipeId: 'carve_wheel',
+      components: [inputs[woodIdx].id],
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'strike',
+      inputs,
+      item: wheel,
+      recipeId: 'carve_wheel',
+      requiredHeat: 0,
+      consumedInputIndices: [woodIdx],
+    });
+  }
+
+  // 4d. Rylec pisarski (kość lub metal + osełka/krzemień, Tier 3)
+  const isStylusBlank = (item: Item) =>
+    (hasTrait(item, 'refined_metal') && !hasTrait(item, 'stannic') && !hasTrait(item, 'blade_head')) ||
+    (hasTrait(item, 'osseous') && !hasTrait(item, 'blade_head') && item.id !== 'bone_amulet');
+  const isShaper = (item: Item) => item.id === 'whetstone';
+  if ((isStylusBlank(a) && isShaper(b)) || (isStylusBlank(b) && isShaper(a))) {
+    const blankIdx = isStylusBlank(a) ? 0 : 1;
+    const blank = inputs[blankIdx];
+    const stylus = buildItem({
+      id: 'stylus',
+      name: 'Stylus',
+      namePl: 'rylec',
+      tier: hasTrait(blank, 'refined_metal') ? 3 : 2,
+      traits: ['blade_head', ...(hasTrait(blank, 'refined_metal') ? (['refined_metal'] as MaterialTrait[]) : (['osseous'] as MaterialTrait[]))],
+      properties: {
+        hardness: Math.max(5.5, blank.properties.hardness),
+        sharpness: 5.0,
+        flexibility: 1.0,
+        flammability: 0,
+        conductivity: blank.properties.conductivity,
+        edibility: 0,
+        weight: 1.0,
+      },
+      thermalPoint: blank.thermalPoint,
+      recipeId: 'craft_stylus',
+      components: [blank.id],
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'strike',
+      inputs,
+      item: stylus,
+      recipeId: 'craft_stylus',
+      requiredHeat: 0,
+      consumedInputIndices: [blankIdx],
+    });
+  }
+
+  // 5. Łupanie kości/poroża (kość + twardy kamień/ostrze -> kościane ostrze)
+  const isRawBone = (item: Item) =>
+    hasTrait(item, 'osseous') && !hasTrait(item, 'blade_head') && !hasTrait(item, 'hafted_tool');
+  const isBoneStriker = (item: Item) =>
+    !hasTrait(item, 'hafted_tool') && item.properties.hardness >= 6 && !hasTrait(item, 'osseous');
+
+  let boneTargetIdx = -1;
+  if (isRawBone(a) && isBoneStriker(b)) {
+    boneTargetIdx = 0;
+  } else if (isRawBone(b) && isBoneStriker(a)) {
+    boneTargetIdx = 1;
+  }
+
+  if (boneTargetIdx !== -1) {
+    const boneItem = inputs[boneTargetIdx];
+    const boneBlade = buildItem({
+      id: 'bone_blade',
+      name: 'Bone Blade',
+      namePl: 'kościane ostrze',
+      tier: 1,
+      traits: ['osseous', 'blade_head'],
+      properties: {
+        ...boneItem.properties,
+        sharpness: Math.min(8.0, boneItem.properties.sharpness + 4.5),
+        weight: Math.max(1.0, boneItem.properties.weight - 0.5),
+      },
+      thermalPoint: boneItem.thermalPoint,
+      recipeId: 'knap_bone_blade',
+      components: [boneItem.id],
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'strike',
+      inputs,
+      item: boneBlade,
+      recipeId: 'knap_bone_blade',
+      requiredHeat: 0,
+      consumedInputIndices: [boneTargetIdx],
     });
   }
 
@@ -435,21 +632,329 @@ function performRub(inputs: Item[], context?: CraftingContext): CraftingResult {
     });
   }
 
-  // 3. Rozniecanie ognia przez tarcie
-  if (a.properties.hardness + b.properties.hardness >= 6.5) {
-    const aFlammable = a.properties.flammability >= 6;
-    const bFlammable = b.properties.flammability >= 6;
+  // 2b. Mielenie dzikiego ziarna na mąkę (ziarno + twardy kamień)
+  const isRawGrain = (item: Item) =>
+    hasTrait(item, 'grain') && !hasTrait(item, 'preserved_food');
+  const isGrindstone = (item: Item) =>
+    hasTrait(item, 'lithic') && item.properties.hardness >= 6 && !hasTrait(item, 'hafted_tool');
+
+  let grainIdx = -1;
+  if (isRawGrain(a) && isGrindstone(b)) {
+    grainIdx = 0;
+  } else if (isRawGrain(b) && isGrindstone(a)) {
+    grainIdx = 1;
+  }
+
+  if (grainIdx !== -1) {
+    const grainItem = inputs[grainIdx];
+    const flour = buildItem({
+      id: 'flour',
+      name: 'Flour',
+      namePl: 'mąka',
+      tier: 1,
+      traits: ['organic_plant', 'grain', 'preserved_food'],
+      properties: {
+        hardness: 0.5,
+        sharpness: 0,
+        flexibility: 1,
+        flammability: 2,
+        conductivity: 0.5,
+        edibility: 4.5,
+        weight: Math.max(0.5, grainItem.properties.weight * 0.9),
+      },
+      thermalPoint: 4,
+      recipeId: 'grind_flour',
+      components: [grainItem.id],
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: flour,
+      recipeId: 'grind_flour',
+      requiredHeat: 0,
+      consumedInputIndices: [grainIdx],
+    });
+  }
+
+  // 2c. Osełka do ostrzenia narzędzi (twardy kamień + piasek kwarcowy)
+  const isSand = (item: Item) => hasTrait(item, 'siliceous');
+  if ((isGrindstone(a) && isSand(b)) || (isGrindstone(b) && isSand(a))) {
+    const sandIdx = isSand(a) ? 0 : 1;
+    const whetstone = buildItem({
+      id: 'whetstone',
+      name: 'Whetstone',
+      namePl: 'osełka',
+      tier: 1,
+      traits: ['lithic', 'morale'],
+      properties: {
+        hardness: 7.5,
+        sharpness: 1.5,
+        flexibility: 0,
+        flammability: 0,
+        conductivity: 1,
+        edibility: 0,
+        weight: 2.5,
+      },
+      thermalPoint: 10,
+      recipeId: 'craft_whetstone',
+      components: [a.id, b.id].sort(),
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: whetstone,
+      recipeId: 'craft_whetstone',
+      requiredHeat: 0,
+      consumedInputIndices: [sandIdx],
+    });
+  }
+
+  // 2d. Maść ziołowa (zioła lecznicze + kamień)
+  const isHerbs = (item: Item) => hasTrait(item, 'medicinal') && item.id === 'herbs';
+  if ((isHerbs(a) && isGrindstone(b)) || (isHerbs(b) && isGrindstone(a))) {
+    const herbIdx = isHerbs(a) ? 0 : 1;
+    const poultice = buildItem({
+      id: 'herbal_poultice',
+      name: 'Herbal Poultice',
+      namePl: 'maść ziołowa',
+      tier: 1,
+      traits: ['medicinal', 'organic_plant'],
+      properties: {
+        hardness: 0.5,
+        sharpness: 0,
+        flexibility: 3,
+        flammability: 1,
+        conductivity: 0.5,
+        edibility: 1.5,
+        weight: 0.5,
+      },
+      thermalPoint: 3,
+      recipeId: 'craft_herbal_poultice',
+      components: [a.id, b.id].sort(),
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: poultice,
+      recipeId: 'craft_herbal_poultice',
+      requiredHeat: 0,
+      consumedInputIndices: [herbIdx],
+    });
+  }
+
+  // 2e. Hubka / rozpałka (patyk + włókno, Tier 1)
+  const isTinderStick = (item: Item) => hasTrait(item, 'shaft') && item.properties.weight <= 3 && !hasTrait(item, 'hafted_tool');
+  const isTinderFiber = (item: Item) => hasTrait(item, 'fibrous') && item.properties.flammability >= 4;
+  if ((isTinderStick(a) && isTinderFiber(b)) || (isTinderStick(b) && isTinderFiber(a))) {
+    const tinder = buildItem({
+      id: 'tinder',
+      name: 'Tinder',
+      namePl: 'hubka',
+      tier: 1,
+      traits: ['fibrous'],
+      properties: {
+        hardness: 1.5,
+        sharpness: 0,
+        flexibility: 4.0,
+        flammability: 9.5,
+        conductivity: 0.5,
+        edibility: 0,
+        weight: 1.0,
+      },
+      thermalPoint: 3,
+      recipeId: 'make_tinder',
+      components: [a.id, b.id].sort(),
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: tinder,
+      recipeId: 'make_tinder',
+      requiredHeat: 0,
+      consumedInputIndices: [0, 1],
+    });
+  }
+
+  // 2f. Uformowana glina (glina + patyk/drewno, Tier 1)
+  const isRawClay = (item: Item) => item.id === 'clay';
+  const isClayPaddle = (item: Item) => hasTrait(item, 'ligneous') && !hasTrait(item, 'shelter') && !hasTrait(item, 'hafted_tool');
+  if ((isRawClay(a) && isClayPaddle(b)) || (isRawClay(b) && isClayPaddle(a))) {
+    const clayIdx = isRawClay(a) ? 0 : 1;
+    const shaped = buildItem({
+      id: 'shaped_clay',
+      name: 'Shaped Clay',
+      namePl: 'uformowana glina',
+      tier: 1,
+      traits: ['mineral_clay'],
+      properties: {
+        ...inputs[clayIdx].properties,
+        hardness: 2.5,
+        flexibility: 4.0,
+      },
+      thermalPoint: 5,
+      recipeId: 'shape_clay',
+      components: [inputs[clayIdx].id],
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: shaped,
+      recipeId: 'shape_clay',
+      requiredHeat: 0,
+      consumedInputIndices: [clayIdx],
+    });
+  }
+
+  // 2g. Zaprawa murarska (glina + piasek kwarcowy, Tier 2)
+  if ((isRawClay(a) && isSand(b)) || (isRawClay(b) && isSand(a))) {
+    const mortar = buildItem({
+      id: 'lime_mortar',
+      name: 'Lime Mortar',
+      namePl: 'zaprawa murarska',
+      tier: 2,
+      traits: ['mineral_clay', 'siliceous'],
+      properties: {
+        hardness: 4.0,
+        sharpness: 0,
+        flexibility: 2.5,
+        flammability: 0,
+        conductivity: 1.5,
+        edibility: 0,
+        weight: 4.5,
+      },
+      thermalPoint: 8,
+      recipeId: 'mix_mortar',
+      components: [a.id, b.id].sort(),
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: mortar,
+      recipeId: 'mix_mortar',
+      requiredHeat: 0,
+      consumedInputIndices: [0, 1],
+    });
+  }
+
+  // 2h. Ciasto chlebowe (mąka + jagody/zioła, Tier 1)
+  const isFlour = (item: Item) => item.id === 'flour';
+  const isDoughMixer = (item: Item) => (item.id === 'berries' || item.id === 'herbs') && hasTrait(item, 'organic_plant');
+  if ((isFlour(a) && isDoughMixer(b)) || (isFlour(b) && isDoughMixer(a))) {
+    const dough = buildItem({
+      id: 'bread_dough',
+      name: 'Bread Dough',
+      namePl: 'ciasto chlebowe',
+      tier: 1,
+      traits: ['organic_plant', 'grain'],
+      properties: {
+        hardness: 1.0,
+        sharpness: 0,
+        flexibility: 4.0,
+        flammability: 0.5,
+        conductivity: 1.0,
+        edibility: 5.0,
+        weight: 1.5,
+      },
+      thermalPoint: 4.5,
+      recipeId: 'knead_dough',
+      components: [a.id, b.id].sort(),
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: dough,
+      recipeId: 'knead_dough',
+      requiredHeat: 0,
+      consumedInputIndices: [0, 1],
+    });
+  }
+
+  // 2i. Napój owocowy / fermentacja (jagody + naczynie ceramiczne, Tier 2)
+  const isBerries = (item: Item) => item.id === 'berries';
+  const isCeramicJar = (item: Item) => hasTrait(item, 'ceramic') && hasTrait(item, 'container');
+  if ((isBerries(a) && isCeramicJar(b)) || (isBerries(b) && isCeramicJar(a))) {
+    const berryIdx = isBerries(a) ? 0 : 1;
+    const wine = buildItem({
+      id: 'fermented_berries',
+      name: 'Fermented Berries',
+      namePl: 'napój owocowy',
+      tier: 2,
+      traits: ['morale', 'organic_plant', 'preserved_food'],
+      properties: {
+        hardness: 0.5,
+        sharpness: 0,
+        flexibility: 2.0,
+        flammability: 0.5,
+        conductivity: 1.0,
+        edibility: 4.5,
+        weight: 1.0,
+      },
+      thermalPoint: 4,
+      recipeId: 'ferment_berries',
+      components: [inputs[berryIdx].id],
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: wine,
+      recipeId: 'ferment_berries',
+      requiredHeat: 0,
+      consumedInputIndices: [berryIdx],
+    });
+  }
+
+  // 2j. Wyrób sera (świeże mleko + naczynie ceramiczne, Tier 2, żywność konserwowana)
+  const isMilk = (item: Item) => item.id === 'milk';
+  if ((isMilk(a) && isCeramicJar(b)) || (isMilk(b) && isCeramicJar(a))) {
+    const milkIdx = isMilk(a) ? 0 : 1;
+    const cheese = buildItem({
+      id: 'cheese',
+      name: 'Aged Cheese',
+      namePl: 'ser dojrzewający',
+      tier: 2,
+      traits: ['preserved_food', 'organic_flesh'],
+      properties: {
+        hardness: 2.0,
+        sharpness: 0,
+        flexibility: 1.5,
+        flammability: 0.5,
+        conductivity: 1.0,
+        edibility: 8.0,
+        weight: 1.5,
+      },
+      thermalPoint: 4,
+      recipeId: 'make_cheese',
+      components: [inputs[milkIdx].id],
+      instanceId: nextId,
+    });
+    return succeed({
+      action: 'rub',
+      inputs,
+      item: cheese,
+      recipeId: 'make_cheese',
+      requiredHeat: 0,
+      consumedInputIndices: [milkIdx],
+    });
+  }
+
+  // 3. Rozniecanie ognia przez tarcie (wymaga hubki/materiału o palności >= 8.5 + drewna)
+  if (a.properties.hardness + b.properties.hardness >= 4.5) {
+    const aFlammable = a.properties.flammability >= 8.5;
+    const bFlammable = b.properties.flammability >= 8.5;
 
     let consumedIdx = -1;
-    if (aFlammable && bFlammable) {
-      if (b.properties.weight < a.properties.weight && a.properties.weight >= 1.5) {
-        consumedIdx = 1;
-      } else if (b.properties.weight >= 1.5) {
-        consumedIdx = 0;
-      } else if (a.properties.weight >= 1.5) {
-        consumedIdx = 1;
-      }
-    } else if (aFlammable && b.properties.weight >= 1.5) {
+    if (aFlammable && b.properties.weight >= 1.5) {
       consumedIdx = 0;
     } else if (bFlammable && a.properties.weight >= 1.5) {
       consumedIdx = 1;
@@ -482,6 +987,270 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
   const nextId = context?.nextInstanceId?.();
   const allIndices = inputs.map((_, index) => index);
 
+  const isBinding = (item: Item) =>
+    hasTrait(item, 'fibrous') && item.properties.flexibility >= 6;
+  const isHeavyWood = (item: Item) =>
+    hasTrait(item, 'ligneous') &&
+    item.properties.weight >= 4 &&
+    !hasTrait(item, 'bound_haft') &&
+    !hasTrait(item, 'shelter') &&
+    !hasTrait(item, 'hafted_tool') &&
+    !hasTrait(item, 'granary') &&
+    !hasTrait(item, 'wheeled_transport');
+  const isHide = (item: Item) => hasTrait(item, 'hide') && !hasTrait(item, 'garment');
+  const isClay = (item: Item) => hasTrait(item, 'mineral_clay');
+  const isHardStone = (item: Item) =>
+    hasTrait(item, 'lithic') &&
+    item.properties.hardness >= 7 &&
+    !hasTrait(item, 'hafted_tool') &&
+    !hasTrait(item, 'masonry');
+  const isStructuralMetal = (item: Item) =>
+    hasTrait(item, 'refined_metal') &&
+    !hasTrait(item, 'stannic') &&
+    !hasTrait(item, 'blade_head') &&
+    !hasTrait(item, 'hafted_tool') &&
+    item.properties.hardness >= 5;
+
+  // 0a. Kamienna budowla (Tier 5: 2x ciosany kamień + zaprawa murarska)
+  if (inputs.length === 3) {
+    const dressedCnt = inputs.filter((i) => i.id === 'dressed_stone').length;
+    const mortarCnt = inputs.filter((i) => i.id === 'lime_mortar').length;
+    const brickCnt = inputs.filter((i) => i.id === 'fired_brick').length;
+
+    if ((dressedCnt === 2 && mortarCnt === 1) || (dressedCnt === 1 && brickCnt === 1 && mortarCnt === 1)) {
+      const stoneHall = buildItem({
+        id: 'stone_building',
+        name: 'Stone Building',
+        namePl: 'kamienna budowla',
+        tier: 5,
+        traits: ['masonry', 'shelter', 'lithic'],
+        properties: {
+          hardness: 9.0,
+          sharpness: 0,
+          flexibility: 0.5,
+          flammability: 0,
+          conductivity: 1.5,
+          edibility: 0,
+          weight: 10,
+        },
+        thermalPoint: 10,
+        recipeId: 'build_stone_hall',
+        components: inputs.map((item) => item.id).sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: stoneHall,
+        recipeId: 'build_stone_hall',
+        requiredHeat: 0,
+        consumedInputIndices: allIndices,
+      });
+    }
+
+    // 0b. Wóz kołowy (Tier 5: 2x drewniane koło + metal)
+    const wheelCnt = inputs.filter((i) => i.id === 'wooden_wheel').length;
+    const metalCnt = inputs.filter(isStructuralMetal).length;
+    if (wheelCnt === 2 && metalCnt === 1) {
+      const cart = buildItem({
+        id: 'wheeled_cart',
+        name: 'Wheeled Cart',
+        namePl: 'wóz kołowy',
+        tier: 5,
+        traits: ['wheeled_transport', 'ligneous', 'refined_metal'],
+        properties: {
+          hardness: 7.0,
+          sharpness: 0,
+          flexibility: 2.0,
+          flammability: 3.5,
+          conductivity: 3.0,
+          edibility: 0,
+          weight: 8.5,
+        },
+        thermalPoint: 6,
+        recipeId: 'bind_wheel_cart',
+        components: inputs.map((item) => item.id).sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: cart,
+        recipeId: 'bind_wheel_cart',
+        requiredHeat: 0,
+        consumedInputIndices: allIndices,
+      });
+    }
+
+    // 0b2. Kamienne palenisko (Tier 1: 2x kamień + drewno)
+    const stoneHearthCnt = inputs.filter(isHardStone).length;
+    const heavyWoodHearth = inputs.filter(isHeavyWood).length;
+    if (stoneHearthCnt === 2 && heavyWoodHearth === 1) {
+      const hearth = buildItem({
+        id: 'stone_hearth',
+        name: 'Stone Hearth',
+        namePl: 'kamienne palenisko',
+        tier: 1,
+        traits: ['thermal_source', 'hearth', 'lithic'],
+        properties: {
+          hardness: 7.5,
+          sharpness: 0,
+          flexibility: 0,
+          flammability: 0,
+          conductivity: 3.0,
+          edibility: 0,
+          weight: 9.0,
+        },
+        thermalPoint: 8,
+        recipeId: 'build_hearth',
+        components: inputs.map((item) => item.id).sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: hearth,
+        recipeId: 'build_hearth',
+        requiredHeat: 0,
+        consumedInputIndices: allIndices,
+      });
+    }
+
+    // 0b3. Kamienne żarna (Tier 1: 2x kamień + patyk)
+    const stickQuernCnt = inputs.filter((i) => i.id === 'stick').length;
+    if (stoneHearthCnt === 2 && stickQuernCnt === 1) {
+      const quern = buildItem({
+        id: 'stone_quern',
+        name: 'Stone Quern',
+        namePl: 'kamienne żarna',
+        tier: 1,
+        traits: ['lithic'],
+        properties: {
+          hardness: 8.0,
+          sharpness: 0.5,
+          flexibility: 0,
+          flammability: 0,
+          conductivity: 1.0,
+          edibility: 0,
+          weight: 7.5,
+        },
+        thermalPoint: 10,
+        recipeId: 'build_quern',
+        components: inputs.map((item) => item.id).sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: quern,
+        recipeId: 'build_quern',
+        requiredHeat: 0,
+        consumedInputIndices: allIndices,
+      });
+    }
+
+    // 0c. Łuk i strzały (Tier 1: giętki patyk + sznur + ostra głowica/krzemień/kość)
+    const bowLimbIdx = inputs.findIndex(
+      (item) =>
+        hasTrait(item, 'shaft') &&
+        item.properties.flexibility >= 3 &&
+        item.properties.weight <= 3 &&
+        !hasTrait(item, 'bound_haft') &&
+        !hasTrait(item, 'hafted_tool'),
+    );
+    const bowStringIdx = inputs.findIndex(
+      (item, idx) =>
+        idx !== bowLimbIdx && hasTrait(item, 'fibrous') && item.properties.flexibility >= 9,
+    );
+    const arrowTipIdx = inputs.findIndex(
+      (item, idx) =>
+        idx !== bowLimbIdx &&
+        idx !== bowStringIdx &&
+        (hasTrait(item, 'blade_head') || hasTrait(item, 'lithic') || hasTrait(item, 'osseous')) &&
+        item.properties.sharpness >= 2 &&
+        !hasTrait(item, 'hafted_tool'),
+    );
+
+    if (bowLimbIdx !== -1 && bowStringIdx !== -1 && arrowTipIdx !== -1) {
+      const tip = inputs[arrowTipIdx];
+      const bow = buildItem({
+        id: 'hunting_bow',
+        name: 'Hunting Bow',
+        namePl: 'łuk i strzały',
+        tier: 1,
+        traits: ['ranged_weapon', 'hafted_tool', 'ligneous', 'fibrous'],
+        properties: {
+          hardness: Math.max(4, tip.properties.hardness * 0.7),
+          sharpness: Math.min(10, tip.properties.sharpness),
+          flexibility: 8.0,
+          flammability: 5.0,
+          conductivity: 0.5,
+          edibility: 0,
+          weight: 2.5,
+        },
+        thermalPoint: 5,
+        recipeId: 'bind_bow',
+        components: inputs.map((item) => item.id).sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: bow,
+        recipeId: 'bind_bow',
+        requiredHeat: 0,
+        consumedInputIndices: allIndices,
+      });
+    }
+  }
+
+  // 0d. Spichlerz (Tier 2: naczynie ceramiczne + drewno [+ włókno/glina])
+  const isCeramicContainer = (item: Item) =>
+    hasTrait(item, 'ceramic') && hasTrait(item, 'container');
+  const ceramicCnt = inputs.filter(isCeramicContainer).length;
+  const granaryWoodCnt = inputs.filter(isHeavyWood).length;
+  const granaryBindOrClay = inputs.filter((item) => isBinding(item) || isClay(item)).length;
+  if (
+    ceramicCnt === 1 &&
+    granaryWoodCnt >= 1 &&
+    (inputs.length === 2 || (inputs.length === 3 && granaryBindOrClay === 1))
+  ) {
+    const granary = buildItem({
+      id: 'granary_structure',
+      name: 'Granary',
+      namePl: 'spichlerz',
+      tier: 2,
+      traits: ['granary', 'ceramic', 'ligneous'],
+      properties: {
+        hardness: 7.0,
+        sharpness: 0,
+        flexibility: 1.0,
+        flammability: 2.5,
+        conductivity: 1.5,
+        edibility: 0,
+        weight: 9.5,
+      },
+      thermalPoint: 7,
+      recipeId: 'build_granary',
+      components: inputs.map((item) => item.id).sort(),
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'bind',
+      inputs,
+      item: granary,
+      recipeId: 'build_granary',
+      requiredHeat: 0,
+      consumedInputIndices: allIndices,
+    });
+  }
+
   // 1. Narzędzie trzonkowe (głowica + oprawiony drzewiec LUB głowica + drzewiec + włókno)
   const isToolHead = (item: Item) =>
     item.properties.hardness >= 5 &&
@@ -492,12 +1261,10 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
   const isBoundHaft = (item: Item) =>
     hasTrait(item, 'bound_haft') && !hasTrait(item, 'hafted_tool');
   const isRawShaft = (item: Item) =>
-    hasTrait(item, 'shaft') &&
+    (hasTrait(item, 'shaft') || (hasTrait(item, 'osseous') && !hasTrait(item, 'blade_head'))) &&
     !hasTrait(item, 'bound_haft') &&
     !hasTrait(item, 'hafted_tool') &&
     !hasTrait(item, 'shelter');
-  const isBinding = (item: Item) =>
-    hasTrait(item, 'fibrous') && item.properties.flexibility >= 6;
 
   let headItem: Item | undefined;
   let shaftOrHaftItem: Item | undefined;
@@ -524,39 +1291,79 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
   }
 
   if (headItem && shaftOrHaftItem) {
-    let id = 'stone_spear';
-    let name = 'Stone Spear';
-    let namePl = 'kamienna włócznia';
+    let matPrefix = 'stone';
+    let matName = 'Stone';
+    let matNamePl = 'kamienna';
+    let matNamePlMasc = 'kamienny';
     let tier: TechTier = 1;
-    let recipeId = 'bind_stone_spear';
 
-    if (hasTrait(headItem, 'ferrous') || (headItem.tier >= 4 && headItem.properties.hardness >= 9)) {
-      id = 'iron_spear';
-      name = 'Iron Spear';
-      namePl = 'żelazna włócznia';
+    if (headItem.id === 'steel_ingot' || (headItem.tier >= 5 && hasTrait(headItem, 'ferrous'))) {
+      matPrefix = 'steel';
+      matName = 'Steel';
+      matNamePl = 'stalowa';
+      matNamePlMasc = 'stalowy';
+      tier = 5;
+    } else if (hasTrait(headItem, 'ferrous') || (headItem.tier >= 4 && headItem.properties.hardness >= 9)) {
+      matPrefix = 'iron';
+      matName = 'Iron';
+      matNamePl = 'żelazna';
+      matNamePlMasc = 'żelazny';
       tier = 4;
-      recipeId = 'bind_iron_spear';
     } else if (
       headItem.tier === 3 &&
       headItem.properties.hardness >= 8 &&
       !hasTrait(headItem, 'cupreous') &&
       !hasTrait(headItem, 'stannic')
     ) {
-      id = 'bronze_spear';
-      name = 'Bronze Spear';
-      namePl = 'włócznia z brązu';
+      matPrefix = 'bronze';
+      matName = 'Bronze';
+      matNamePl = 'z brązu';
+      matNamePlMasc = 'z brązu';
       tier = 3;
-      recipeId = 'bind_bronze_spear';
     } else if (hasTrait(headItem, 'cupreous')) {
-      id = 'copper_spear';
-      name = 'Copper Spear';
-      namePl = 'miedziana włócznia';
+      matPrefix = 'copper';
+      matName = 'Copper';
+      matNamePl = 'miedziana';
+      matNamePlMasc = 'miedziany';
       tier = 3;
-      recipeId = 'bind_copper_spear';
+    } else if (hasTrait(headItem, 'osseous')) {
+      matPrefix = 'bone';
+      matName = 'Bone';
+      matNamePl = 'kościana';
+      matNamePlMasc = 'kościany';
+      tier = 1;
     }
 
+    let toolKind: 'spear' | 'axe' | 'pickaxe' | 'sickle' = 'spear';
+    if (hasTrait(shaftOrHaftItem, 'osseous')) {
+      toolKind = 'sickle';
+    } else if (isBoundHaft(shaftOrHaftItem)) {
+      toolKind = 'pickaxe';
+    } else if (shaftOrHaftItem.properties.weight >= 4) {
+      toolKind = 'axe';
+    }
+
+    const kindNames = {
+      spear: { en: 'Spear', pl: matPrefix === 'bronze' ? 'włócznia z brązu' : `${matNamePl} włócznia` },
+      axe: { en: 'Axe', pl: matPrefix === 'bronze' ? 'siekiera z brązu' : `${matNamePl} siekiera` },
+      pickaxe: { en: 'Pickaxe', pl: matPrefix === 'bronze' ? 'kilof z brązu' : `${matNamePlMasc} kilof` },
+      sickle: { en: 'Sickle', pl: matPrefix === 'bronze' ? 'sierp z brązu' : `${matNamePlMasc} sierp` },
+    }[toolKind];
+
+    const id = `${matPrefix}_${toolKind}`;
+    const name = `${matName} ${kindNames.en}`;
+    const namePl = kindNames.pl;
+    const recipeId = `bind_${id}`;
+
     const materialTraits: MaterialTrait[] = ['hafted_tool', 'shaft'];
-    for (const t of ['lithic', 'refined_metal', 'cupreous', 'stannic', 'ferrous'] as MaterialTrait[]) {
+    for (const t of [
+      'lithic',
+      'osseous',
+      'refined_metal',
+      'cupreous',
+      'stannic',
+      'ferrous',
+    ] as MaterialTrait[]) {
       if (hasTrait(headItem, t)) {
         materialTraits.push(t);
       }
@@ -600,14 +1407,6 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
   }
 
   // 2. Schronienie (drewno o masie >= 4 + skóra/glina LUB 2x drewno + włókno/skóra/glina)
-  const isHeavyWood = (item: Item) =>
-    hasTrait(item, 'ligneous') &&
-    item.properties.weight >= 4 &&
-    !hasTrait(item, 'bound_haft') &&
-    !hasTrait(item, 'shelter') &&
-    !hasTrait(item, 'hafted_tool');
-  const isHide = (item: Item) => hasTrait(item, 'hide') && !hasTrait(item, 'garment');
-  const isClay = (item: Item) => hasTrait(item, 'mineral_clay');
 
   const heavyWoodCount = inputs.filter(isHeavyWood).length;
   const hideCount = inputs.filter(isHide).length;
@@ -615,7 +1414,9 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
   const bindingCount = inputs.filter(isBinding).length;
 
   const isTwoItemShelter =
-    inputs.length === 2 && heavyWoodCount === 1 && (hideCount === 1 || clayCount === 1);
+    inputs.length === 2 &&
+    heavyWoodCount === 1 &&
+    ((hideCount === 1 && !inputs.some((i) => i.id === 'cured_hide')) || clayCount === 1);
   const isThreeItemShelter =
     inputs.length === 3 &&
     ((heavyWoodCount === 2 && hideCount + clayCount + bindingCount === 1) ||
@@ -653,22 +1454,62 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
     });
   }
 
+  // 2b. Pleciony kosz (2x włókno + patyk, Tier 1)
+  if (inputs.length === 3) {
+    const fiberCnt = inputs.filter(isBinding).length;
+    const stickItem = inputs.find(
+      (item) => hasTrait(item, 'shaft') && item.properties.weight <= 3 && !hasTrait(item, 'hafted_tool'),
+    );
+    if (fiberCnt === 2 && stickItem) {
+      const basket = buildItem({
+        id: 'woven_basket',
+        name: 'Woven Basket',
+        namePl: 'pleciony kosz',
+        tier: 1,
+        traits: ['container', 'fibrous'],
+        properties: {
+          hardness: 2.5,
+          sharpness: 0,
+          flexibility: 6.5,
+          flammability: 5.5,
+          conductivity: 0.5,
+          edibility: 0,
+          weight: 1.5,
+        },
+        thermalPoint: 4,
+        recipeId: 'bind_woven_basket',
+        components: inputs.map((item) => item.id).sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: basket,
+        recipeId: 'bind_woven_basket',
+        requiredHeat: 0,
+        consumedInputIndices: allIndices,
+      });
+    }
+  }
+
   // Pozostałe konstrukcje wymagają dokładnie 2 składników
   if (inputs.length === 2) {
     const [a, b] = inputs;
 
-    // 3. Zimowe okrycie (skóra + włókno)
+    // 3. Zimowe okrycie lub ciepły płaszcz futrzany (wyprawiona skóra -> Tier 2 płaszcz)
     const hideItem = isHide(a) && isBinding(b) ? a : isHide(b) && isBinding(a) ? b : undefined;
     const fiberItem = hideItem === a ? b : hideItem === b ? a : undefined;
     if (hideItem && fiberItem) {
+      const isCured = hideItem.id === 'cured_hide';
       const garment = buildItem({
-        id: 'hide_garment',
-        name: 'Hide Garment',
-        namePl: 'skórzane okrycie',
-        tier: 1,
+        id: isCured ? 'fur_cloak' : 'hide_garment',
+        name: isCured ? 'Fur Cloak' : 'Hide Garment',
+        namePl: isCured ? 'ciepły płaszcz futrzany' : 'skórzane okrycie',
+        tier: isCured ? 2 : 1,
         traits: ['garment', 'hide'],
         properties: {
-          hardness: Math.min(10, hideItem.properties.hardness + 1.0),
+          hardness: Math.min(10, hideItem.properties.hardness + (isCured ? 1.5 : 1.0)),
           sharpness: 0,
           flexibility: hideItem.properties.flexibility,
           flammability: hideItem.properties.flammability,
@@ -677,7 +1518,7 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
           weight: Math.min(10, hideItem.properties.weight + fiberItem.properties.weight * 0.5),
         },
         thermalPoint: hideItem.thermalPoint,
-        recipeId: 'bind_hide_garment',
+        recipeId: isCured ? 'bind_fur_cloak' : 'bind_hide_garment',
         components: [a.id, b.id].sort(),
         instanceId: nextId,
       });
@@ -686,7 +1527,145 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
         action: 'bind',
         inputs,
         item: garment,
-        recipeId: 'bind_hide_garment',
+        recipeId: isCured ? 'bind_fur_cloak' : 'bind_hide_garment',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 3b. Pochodnia (patyk + węgiel/węgiel drzewny, Tier 1)
+    const isLightStick = (item: Item) =>
+      hasTrait(item, 'shaft') && item.properties.weight <= 3 && !hasTrait(item, 'hafted_tool');
+    const isFuel = (item: Item) => hasTrait(item, 'carbon_fuel');
+    if ((isLightStick(a) && isFuel(b)) || (isLightStick(b) && isFuel(a))) {
+      const torch = buildItem({
+        id: 'torch',
+        name: 'Torch',
+        namePl: 'pochodnia',
+        tier: 1,
+        traits: ['lighting', 'ligneous'],
+        properties: {
+          hardness: 3.0,
+          sharpness: 0,
+          flexibility: 1.0,
+          flammability: 8.5,
+          conductivity: 1.0,
+          edibility: 0,
+          weight: 2.0,
+        },
+        thermalPoint: 4,
+        recipeId: 'bind_torch',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: torch,
+        recipeId: 'bind_torch',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 3c. Kościany amulet (kość + włókno, Tier 1)
+    const isRawBone = (item: Item) => hasTrait(item, 'osseous') && !hasTrait(item, 'blade_head');
+    if ((isRawBone(a) && isBinding(b)) || (isRawBone(b) && isBinding(a))) {
+      const amulet = buildItem({
+        id: 'bone_amulet',
+        name: 'Bone Amulet',
+        namePl: 'kościany amulet',
+        tier: 1,
+        traits: ['morale', 'osseous'],
+        properties: {
+          hardness: 5.0,
+          sharpness: 0,
+          flexibility: 2.0,
+          flammability: 1.0,
+          conductivity: 0.5,
+          edibility: 0,
+          weight: 0.5,
+        },
+        thermalPoint: 7,
+        recipeId: 'bind_bone_amulet',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: amulet,
+        recipeId: 'bind_bone_amulet',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 3d. Szklane paciorki (szkło + włókno, Tier 5)
+    const isGlass = (item: Item) => hasTrait(item, 'vitreous');
+    if ((isGlass(a) && isBinding(b)) || (isGlass(b) && isBinding(a))) {
+      const beads = buildItem({
+        id: 'glass_beads',
+        name: 'Glass Beads',
+        namePl: 'szklane paciorki',
+        tier: 5,
+        traits: ['morale', 'vitreous'],
+        properties: {
+          hardness: 6.0,
+          sharpness: 0,
+          flexibility: 3.0,
+          flammability: 0,
+          conductivity: 2.0,
+          edibility: 0,
+          weight: 0.5,
+        },
+        thermalPoint: 9,
+        recipeId: 'bind_glass_beads',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: beads,
+        recipeId: 'bind_glass_beads',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 3e. Gliniana lampka oliwna (naczynie ceramiczne + mięso/tłuszcz, Tier 2)
+    const isFlesh = (item: Item) => hasTrait(item, 'organic_flesh') && item.id === 'meat';
+    if ((isCeramicContainer(a) && isFlesh(b)) || (isCeramicContainer(b) && isFlesh(a))) {
+      const lamp = buildItem({
+        id: 'oil_lamp',
+        name: 'Oil Lamp',
+        namePl: 'gliniana lampka',
+        tier: 2,
+        traits: ['lighting', 'ceramic'],
+        properties: {
+          hardness: 6.0,
+          sharpness: 0,
+          flexibility: 0,
+          flammability: 2.0,
+          conductivity: 3.0,
+          edibility: 0,
+          weight: 2.0,
+        },
+        thermalPoint: 8,
+        recipeId: 'bind_oil_lamp',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: lamp,
+        recipeId: 'bind_oil_lamp',
         requiredHeat: 0,
         consumedInputIndices: [0, 1],
       });
@@ -695,7 +1674,7 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
     // 4. Półprodukt: oprawiony drzewiec (drzewiec + włókno)
     const shaftItem = isRawShaft(a) && isBinding(b) ? a : isRawShaft(b) && isBinding(a) ? b : undefined;
     const shaftBinding = shaftItem === a ? b : shaftItem === b ? a : undefined;
-    if (shaftItem && shaftBinding) {
+    if (shaftItem && shaftBinding && shaftBinding.id !== 'cordage') {
       const haft = buildItem({
         id: 'bound_haft',
         name: 'Bound Haft',
@@ -729,6 +1708,142 @@ function performBind(inputs: Item[], context?: CraftingContext): CraftingResult 
         consumedInputIndices: [0, 1],
       });
     }
+
+    // 5. Miech skórzany (wyprawiona skóra + drewno, Tier 2)
+    const isCuredHide = (item: Item) => item.id === 'cured_hide';
+    if ((isCuredHide(a) && isHeavyWood(b)) || (isCuredHide(b) && isHeavyWood(a))) {
+      const bellows = buildItem({
+        id: 'leather_bellows',
+        name: 'Leather Bellows',
+        namePl: 'miech skórzany',
+        tier: 2,
+        traits: ['bellows', 'hide', 'ligneous'],
+        properties: {
+          hardness: 4.5,
+          sharpness: 0,
+          flexibility: 7.0,
+          flammability: 2.5,
+          conductivity: 1.0,
+          edibility: 0,
+          weight: 5.0,
+        },
+        thermalPoint: 5,
+        recipeId: 'bind_bellows',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: bellows,
+        recipeId: 'bind_bellows',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 6. Sidła łowieckie (patyk + sznur roślinny, Tier 1)
+    const isCordage = (item: Item) => item.id === 'cordage';
+    if ((isLightStick(a) && isCordage(b)) || (isLightStick(b) && isCordage(a))) {
+      const snare = buildItem({
+        id: 'snare_trap',
+        name: 'Snare Trap',
+        namePl: 'sidła łowieckie',
+        tier: 1,
+        traits: ['hafted_tool', 'fibrous'],
+        properties: {
+          hardness: 3.5,
+          sharpness: 4.0,
+          flexibility: 7.5,
+          flammability: 5.0,
+          conductivity: 0.5,
+          edibility: 0,
+          weight: 1.5,
+        },
+        thermalPoint: 4,
+        recipeId: 'bind_snare',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: snare,
+        recipeId: 'bind_snare',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 6b. Motyka kościana / kopaczka do uprawy ziemi (drewno o masie >= 4 + kość, Tier 1)
+    const isHoeBone = (item: Item) =>
+      hasTrait(item, 'osseous') && !hasTrait(item, 'blade_head') && item.id !== 'bone_amulet';
+    if ((isHeavyWood(a) && isHoeBone(b)) || (isHeavyWood(b) && isHoeBone(a))) {
+      const hoe = buildItem({
+        id: 'wooden_hoe',
+        name: 'Bone-Tipped Hoe',
+        namePl: 'motyka kościana',
+        tier: 1,
+        traits: ['hafted_tool', 'ligneous', 'osseous'],
+        properties: {
+          hardness: 5.5,
+          sharpness: 3.5,
+          flexibility: 2.0,
+          flammability: 3.5,
+          conductivity: 1.0,
+          edibility: 0,
+          weight: 4.5,
+        },
+        thermalPoint: 5,
+        recipeId: 'bind_wooden_hoe',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: hoe,
+        recipeId: 'bind_wooden_hoe',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+    // 7. Zwój skórzany (wyprawiona skóra + gliniana tabliczka, Tier 5)
+    const isTablet = (item: Item) => item.id === 'clay_tablet';
+    if ((isCuredHide(a) && isTablet(b)) || (isCuredHide(b) && isTablet(a))) {
+      const scroll = buildItem({
+        id: 'leather_scroll',
+        name: 'Leather Scroll',
+        namePl: 'zwój skórzany',
+        tier: 5,
+        traits: ['written_record', 'hide'],
+        properties: {
+          hardness: 4.0,
+          sharpness: 0,
+          flexibility: 8.5,
+          flammability: 2.5,
+          conductivity: 0.5,
+          edibility: 0,
+          weight: 1.0,
+        },
+        thermalPoint: 5,
+        recipeId: 'bind_scroll',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: scroll,
+        recipeId: 'bind_scroll',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
   }
 
   return fail('Nie można fizycznie połączyć wybranych materiałów');
@@ -748,23 +1863,19 @@ function performHeat(inputs: Item[], context?: CraftingContext): CraftingResult 
   const consumed = [...reactantIndices, ...fuelIndices];
   const nextId = context?.nextInstanceId?.();
 
-  // 1. Budowa pieca hutniczego: (ceramic + clay/lithic) lub (2x clay + lithic)
+  // 1. Budowa pieca hutniczego (ceramika + miech skórzany [+ cegła/kamień])
   const isCeramicComponent = (item: Item) =>
     hasTrait(item, 'ceramic') && !hasTrait(item, 'thermal_source');
+  const isBellows = (item: Item) => hasTrait(item, 'bellows');
   const isClay = (item: Item) => hasTrait(item, 'mineral_clay');
-  const isStone = (item: Item) => hasTrait(item, 'lithic') && !hasTrait(item, 'hafted_tool');
 
-  const isCeramicKiln =
+  const isBellowsKiln =
     reactants.length === 2 &&
     reactants.some(isCeramicComponent) &&
-    reactants.some((item) => !isCeramicComponent(item) && (isClay(item) || isStone(item)));
+    reactants.some(isBellows);
 
-  const clayCount = reactants.filter(isClay).length;
-  const stoneCount = reactants.filter(isStone).length;
-  const isClayStoneKiln = reactants.length === 3 && clayCount === 2 && stoneCount === 1;
-
-  if (isCeramicKiln || isClayStoneKiln) {
-    const requiredHeat = isClayStoneKiln ? 5.5 : 5.0;
+  if (isBellowsKiln) {
+    const requiredHeat = 5.0;
     if (effectiveHeat < requiredHeat) {
       return fail(
         `Zbyt niska temperatura do budowy pieca hutniczego (wymagany żar >= ${requiredHeat})`,
@@ -802,8 +1913,8 @@ function performHeat(inputs: Item[], context?: CraftingContext): CraftingResult 
     });
   }
 
-  // 2. Witryfikacja gliny -> naczynie ceramiczne
-  if (reactants.length === 1 && isClay(reactants[0])) {
+  // 2. Witryfikacja uformowanej gliny -> naczynie ceramiczne
+  if (reactants.length === 1 && reactants[0].id === 'shaped_clay') {
     const requiredHeat = 5.0;
     if (effectiveHeat < requiredHeat) {
       return fail('Zbyt niska temperatura do wypalenia ceramiki (wymagany żar >= 5)');
@@ -886,6 +1997,127 @@ function performHeat(inputs: Item[], context?: CraftingContext): CraftingResult 
     });
   }
 
+  // 4. Konserwacja żywności: wędzenie mięsa i suszenie owoców
+  if (reactants.length === 1) {
+    const rawFood = reactants[0];
+    if (
+      rawFood.id === 'meat' &&
+      hasTrait(rawFood, 'organic_flesh') &&
+      !hasTrait(rawFood, 'preserved_food')
+    ) {
+      const requiredHeat = 4.0;
+      if (effectiveHeat < requiredHeat) {
+        return fail('Zbyt niska temperatura do wędzenia mięsa (wymagany żar >= 4)');
+      }
+
+      const smoked = buildItem({
+        id: 'smoked_meat',
+        name: 'Smoked Meat',
+        namePl: 'wędzone mięso',
+        tier: 1,
+        traits: ['organic_flesh', 'preserved_food'],
+        properties: {
+          ...rawFood.properties,
+          edibility: Math.min(10, rawFood.properties.edibility + 3.5),
+          flammability: Math.max(0, rawFood.properties.flammability - 0.5),
+        },
+        thermalPoint: rawFood.thermalPoint,
+        recipeId: 'smoke_meat',
+        components: [rawFood.id],
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'heat',
+        inputs,
+        item: smoked,
+        recipeId: 'smoke_meat',
+        requiredHeat,
+        consumedInputIndices: consumed,
+      });
+    }
+
+    if (
+      rawFood.id === 'berries' &&
+      hasTrait(rawFood, 'organic_plant') &&
+      !hasTrait(rawFood, 'preserved_food') &&
+      !hasTrait(rawFood, 'grain')
+    ) {
+      const requiredHeat = 4.0;
+      if (effectiveHeat < requiredHeat) {
+        return fail('Zbyt niska temperatura do suszenia owoców (wymagany żar >= 4)');
+      }
+
+      const dried = buildItem({
+        id: 'dried_berries',
+        name: 'Dried Berries',
+        namePl: 'suszone owoce',
+        tier: 1,
+        traits: ['organic_plant', 'preserved_food'],
+        properties: {
+          ...rawFood.properties,
+          edibility: Math.min(10, rawFood.properties.edibility + 2.0),
+          weight: Math.max(0.2, rawFood.properties.weight * 0.6),
+        },
+        thermalPoint: rawFood.thermalPoint,
+        recipeId: 'dry_berries',
+        components: [rawFood.id],
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'heat',
+        inputs,
+        item: dried,
+        recipeId: 'dry_berries',
+        requiredHeat,
+        consumedInputIndices: consumed,
+      });
+    }
+  }
+
+  // 5. Wypalana cegła (glina + piasek kwarcowy, Tier 2)
+  if (reactants.length === 2) {
+    const clayItem = reactants.find((r) => hasTrait(r, 'mineral_clay'));
+    const sandItem = reactants.find((r) => hasTrait(r, 'siliceous'));
+    if (clayItem && sandItem) {
+      const requiredHeat = 5.5;
+      if (effectiveHeat < requiredHeat) {
+        return fail('Zbyt niska temperatura do wypału cegły (wymagany żar >= 5.5)');
+      }
+
+      const brick = buildItem({
+        id: 'fired_brick',
+        name: 'Fired Brick',
+        namePl: 'wypalana cegła',
+        tier: 2,
+        traits: ['masonry', 'ceramic'],
+        properties: {
+          hardness: 7.5,
+          sharpness: 0,
+          flexibility: 0.5,
+          flammability: 0,
+          conductivity: 2.0,
+          edibility: 0,
+          weight: 4.5,
+        },
+        thermalPoint: 9,
+        recipeId: 'bake_brick',
+        components: [clayItem.id, sandItem.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'heat',
+        inputs,
+        item: brick,
+        recipeId: 'bake_brick',
+        requiredHeat,
+        consumedInputIndices: consumed,
+      });
+    }
+  }
+
   return fail('Te materiały nie ulegają przemianie termicznej przy użyciu obróbki cieplnej');
 }
 
@@ -903,7 +2135,7 @@ function performCook(inputs: Item[], context?: CraftingContext): CraftingResult 
     const item = inputs[idx];
     if (hasTrait(item, 'container')) {
       containerIndices.push(idx);
-    } else if (item.properties.edibility >= 2) {
+    } else if (item.properties.edibility >= 2 || hasTrait(item, 'medicinal')) {
       foodIndices.push(idx);
     } else {
       return fail('Do gotowania nadają się wyłącznie składniki jadalne i naczynia');
@@ -924,6 +2156,79 @@ function performCook(inputs: Item[], context?: CraftingContext): CraftingResult 
   const hasFlesh = foodItems.some((item) => hasTrait(item, 'organic_flesh'));
   const hasPlant = foodItems.some((item) => hasTrait(item, 'organic_plant'));
   const consumed = [...foodIndices, ...fuelIndices];
+
+  // -1. Leczniczy wywar ziołowy (zioła + naczynie, Tier 2)
+  if (foodItems.length === 1 && hasTrait(foodItems[0], 'medicinal') && hasContainer) {
+    if (foodItems[0].id === 'herbal_tea') {
+      return fail('Wywar ziołowy jest już zaparzony');
+    }
+    const tea = buildItem({
+      id: 'herbal_tea',
+      name: 'Herbal Tea',
+      namePl: 'wywar ziołowy',
+      tier: 2,
+      traits: ['medicinal', 'organic_plant'],
+      properties: {
+        hardness: 0.5,
+        sharpness: 0,
+        flexibility: 2,
+        flammability: 0,
+        conductivity: 1,
+        edibility: 3.0,
+        weight: 0.5,
+      },
+      thermalPoint: 4,
+      recipeId: 'brew_herbal_tea',
+      components: [foodItems[0].id],
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'cook',
+      inputs,
+      item: tea,
+      recipeId: 'brew_herbal_tea',
+      requiredHeat: 4.0,
+      consumedInputIndices: consumed,
+    });
+  }
+
+  // 0. Wypiek chleba (ciasto chlebowe -> chleb, Tier 2)
+  if (foodItems.length === 1 && foodItems[0].id === 'bread_dough') {
+    if (effectiveHeat < 4.5) {
+      return fail('Zbyt niska temperatura do wypieku chleba (wymagany żar >= 4.5)');
+    }
+    const flour = foodItems[0];
+    const bread = buildItem({
+      id: 'bread',
+      name: 'Bread',
+      namePl: 'chleb',
+      tier: 2,
+      traits: ['organic_plant', 'preserved_food'],
+      properties: {
+        hardness: 1.5,
+        sharpness: 0,
+        flexibility: 2.0,
+        flammability: 1.0,
+        conductivity: 1.0,
+        edibility: 8.5,
+        weight: Math.max(0.5, flour.properties.weight),
+      },
+      thermalPoint: 4.5,
+      recipeId: 'bake_bread',
+      components: [flour.id],
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'cook',
+      inputs,
+      item: bread,
+      recipeId: 'bake_bread',
+      requiredHeat: 4.5,
+      consumedInputIndices: consumed,
+    });
+  }
 
   // 1. Pożywny gulasz: mięso + roślina LUB składnik jadalny + naczynie ceramiczne
   const isStewCombo =
@@ -975,7 +2280,14 @@ function performCook(inputs: Item[], context?: CraftingContext): CraftingResult 
   // 2. Pieczenie / prażenie pojedynczego składnika jadalnego
   if (foodItems.length === 1 && !hasContainer) {
     const raw = foodItems[0];
-    if (raw.id === 'roasted_meat' || raw.id === 'roasted_berries' || raw.id === 'hearty_stew') {
+    if (
+      raw.id === 'roasted_meat' ||
+      raw.id === 'roasted_berries' ||
+      raw.id === 'hearty_stew' ||
+      raw.id === 'smoked_meat' ||
+      raw.id === 'dried_berries' ||
+      raw.id === 'bread'
+    ) {
       return fail('Ten pokarm został już poddany obróbce cieplnej');
     }
 
@@ -1033,10 +2345,14 @@ function performSmelt(inputs: Item[], context?: CraftingContext): CraftingResult
   const consumed = [...reactantIndices, ...fuelIndices];
   const nextId = context?.nextInstanceId?.();
 
-  // 1. Stopowanie brązu (miedź + cyna)
+  // 1. Stopowanie brązu (miedź + cyna — wymagane przetopione sztabki)
   if (reactants.length === 2) {
-    const cupreous = reactants.find((item) => hasTrait(item, 'cupreous'));
-    const stannic = reactants.find((item) => item !== cupreous && hasTrait(item, 'stannic'));
+    const cupreous = reactants.find(
+      (item) => hasTrait(item, 'cupreous') && hasTrait(item, 'refined_metal'),
+    );
+    const stannic = reactants.find(
+      (item) => item !== cupreous && hasTrait(item, 'stannic') && hasTrait(item, 'refined_metal'),
+    );
 
     if (cupreous && stannic) {
       const requiredHeat = 7.0;
@@ -1076,11 +2392,49 @@ function performSmelt(inputs: Item[], context?: CraftingContext): CraftingResult
     }
   }
 
-  // 2. Redukcja pojedynczej rudy metalu
+  // 1b. Nawęglanie żelaza -> stal (iron_bloom + paliwo węglowe przy żarze >= 9.5, Tier 5)
+  if (reactants.length === 1 && hasTrait(reactants[0], 'refined_metal') && hasTrait(reactants[0], 'ferrous') && reactants[0].id !== 'steel_ingot' && fuelIndices.length > 0) {
+    const requiredHeat = 9.5;
+    if (effectiveHeat < requiredHeat) {
+      return fail('Zbyt niska temperatura do wytopu stali (wymagany żar >= 9.5)');
+    }
+    const iron = reactants[0];
+    const steel = buildItem({
+      id: 'steel_ingot',
+      name: 'Steel Ingot',
+      namePl: 'stal',
+      tier: 5,
+      traits: ['refined_metal', 'ferrous'],
+      properties: {
+        hardness: 9.8,
+        sharpness: 4.0,
+        flexibility: 2.0,
+        flammability: 0,
+        conductivity: 8.5,
+        edibility: 0,
+        weight: 6.5,
+      },
+      thermalPoint: 9.5,
+      recipeId: 'smelt_steel',
+      components: [iron.id],
+      instanceId: nextId,
+    });
+
+    return succeed({
+      action: 'smelt',
+      inputs,
+      item: steel,
+      recipeId: 'smelt_steel',
+      requiredHeat,
+      consumedInputIndices: consumed,
+    });
+  }
+
+  // 2. Redukcja pojedynczej rudy metalu lub wytop szkła
   if (reactants.length === 1) {
     const ore = reactants[0];
-    if (!hasTrait(ore, 'metallic_ore')) {
-      return fail('Ten materiał nie jest rudą metalu nadającą się do wytopu');
+    if (!hasTrait(ore, 'metallic_ore') && !hasTrait(ore, 'siliceous')) {
+      return fail('Ten materiał nie jest rudą metalu ani surowcem do wytopu');
     }
 
     if (hasTrait(ore, 'ferrous')) {
@@ -1191,6 +2545,45 @@ function performSmelt(inputs: Item[], context?: CraftingContext): CraftingResult
         inputs,
         item: tin,
         recipeId: 'smelt_tin',
+        requiredHeat,
+        consumedInputIndices: consumed,
+      });
+    }
+
+    if (hasTrait(ore, 'siliceous')) {
+      const requiredHeat = 9.0;
+      if (effectiveHeat < requiredHeat) {
+        return fail(
+          'Zbyt niska temperatura do wytopu szkła (wymagany żar >= 9, np. piec hutniczy z węglem)',
+        );
+      }
+
+      const glass = buildItem({
+        id: 'glass_vessel',
+        name: 'Glass Vessel',
+        namePl: 'szklane naczynie',
+        tier: 5,
+        traits: ['vitreous', 'container'],
+        properties: {
+          hardness: 6.5,
+          sharpness: 1.0,
+          flexibility: 0.5,
+          flammability: 0,
+          conductivity: 4.0,
+          edibility: 0,
+          weight: Math.max(1.0, ore.properties.weight - 1.5),
+        },
+        thermalPoint: 9,
+        recipeId: 'smelt_glass',
+        components: [ore.id],
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'smelt',
+        inputs,
+        item: glass,
+        recipeId: 'smelt_glass',
         requiredHeat,
         consumedInputIndices: consumed,
       });
