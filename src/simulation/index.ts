@@ -1,13 +1,6 @@
-import type { SimulationConfig, SimulationResult } from '../types';
-
-export class SimulationEngine {
-  constructor(_config: SimulationConfig) {}
-
-  run(): SimulationResult {
-    throw new Error('SimulationEngine not yet implemented');
-  }
-}
-
-export function runSimulation(config: SimulationConfig): SimulationResult {
-  return new SimulationEngine(config).run();
-}
+export { BALANCE_CONFIG } from './config';
+export type { BalanceConfig, WeatherDistribution } from './config';
+export { SimulationEngine, runSimulation } from './engine';
+export type { SimulationEngineOptions } from './engine';
+export { FEMALE_NAMES, MALE_NAMES, NameRegistry } from './names';
+export { SeededRNG, fnv1a32 } from './rng';
