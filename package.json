@@ -1,0 +1,18 @@
+{
+  "name": "primordial-sim",
+  "version": "1.0.0",
+  "description": "Headless emergent civilization simulator with physics-based crafting and procedural Polish chronicle",
+  "type": "module",
+  "scripts": {
+    "sim": "tsx src/cli/index.ts",
+    "benchmark": "tsx src/cli/benchmark.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}
