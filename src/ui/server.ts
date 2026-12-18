@@ -192,10 +192,30 @@ export function createUiServer(saveDir?: string) {
   });
 }
 
+export function startUiServer(
+  port: number = PORT,
+  saveDir?: string,
+): Promise<{ port: number; close: () => Promise<void> }> {
+  return new Promise((resolve, reject) => {
+    const server = createUiServer(saveDir);
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      const addr = server.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+      resolve({
+        port: actualPort,
+        close: () =>
+          new Promise<void>((res, rej) =>
+            server.close((err) => (err ? rej(err) : res())),
+          ),
+      });
+    });
+  });
+}
+
 if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
-  const server = createUiServer();
-  server.listen(PORT, () => {
+  startUiServer(PORT).then(({ port }) => {
     // eslint-disable-next-line no-console
-    console.log(`primordial-sim UI dostępne pod adresem: http://localhost:${PORT}`);
+    console.log(`primordial-sim UI dostępne pod adresem: http://localhost:${port}`);
   });
 }

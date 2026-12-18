@@ -1,0 +1,30 @@
+appId: com.kaclad05.primordialsim
+productName: primordial-sim
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  category: Game
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

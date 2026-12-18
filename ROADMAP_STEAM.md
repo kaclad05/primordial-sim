@@ -89,7 +89,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
 
 ### Faza 6: Aplikacja Desktopowa + Steamworks
 
-- [ ] **6.1. Opakowanie w Electron / Tauri** (`/plan`)
+- [x] **6.1. Opakowanie w Electron / Tauri** (`/plan`)
   ```text
   Zapakuj grę jako natywną aplikację desktopową (Tauri lub Electron — zaproponuj lżejsze rozwiązanie i przygotuj pełną konfigurację builda pod Windows x64 i Linux).
   Upewnij się, że gra uruchamia się w trybie pełnoekranowym/okienkowym bez widocznej przeglądarki, zapisy trafiają do standardowego katalogu danych użytkownika, a aplikacja działa w pełni offline. /plan
