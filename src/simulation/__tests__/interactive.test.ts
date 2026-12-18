@@ -160,4 +160,23 @@ describe('InteractiveSimulationSession', () => {
     );
     expect(sessionB.getState().discoveries.length).toBe(sessionA.getState().discoveries.length);
   });
+
+  it('cycles through dawn, day, dusk, and night across 15 days per season and supports stepDay and 8x speed', () => {
+    const session = new SimulationEngine({ years: 5, seed: 'day-night-cycle' }).createSession({
+      enableDilemmas: false,
+      initialSpeed: '8x',
+    });
+
+    const phases: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      session.stepTick();
+      phases.push(`${session.getState().dayInSeason}:${session.getState().dayPhase}`);
+    }
+    expect(phases).toEqual(['1:dawn', '1:day', '1:dusk', '1:night']);
+
+    session.stepDay();
+    expect(session.getState().dayInSeason).toBe(2);
+    expect(session.getState().dayPhase).toBe('night');
+    expect(session.getSpeed()).toBe('8x');
+  });
 });

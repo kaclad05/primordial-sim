@@ -101,7 +101,7 @@ export function createUiServer(saveDir?: string) {
       }
       if (reqUrl.pathname === '/api/game/step' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        const action = body.action === 'tick' ? 'tick' : 'season';
+        const action = body.action === 'tick' ? 'tick' : body.action === 'day' ? 'day' : 'season';
         return sendJson(res, 200, manager.step(action, (body.lang as Locale) ?? lang));
       }
       if (reqUrl.pathname === '/api/game/speed' && req.method === 'POST') {

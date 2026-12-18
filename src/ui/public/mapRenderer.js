@@ -152,6 +152,32 @@
 
     drawCaravansAndRaids(ctx, gameState.settlements, cell, timeMs);
 
+    const phase = gameState.summary?.dayPhase || 'day';
+    if (phase === 'dawn') {
+      ctx.fillStyle = 'rgba(255, 196, 107, 0.10)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (phase === 'dusk') {
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.16)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (phase === 'night') {
+      ctx.fillStyle = 'rgba(8, 12, 30, 0.46)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const hasFire = (gameState.biome?.activeFireTicks ?? 0) > 0;
+      for (const s of gameState.settlements) {
+        if (s.isAbandoned) continue;
+        const sx = s.x * cell + cell / 2;
+        const sy = s.y * cell + cell / 2;
+        const radius = cell * (hasFire ? 2.4 : 1.4);
+        const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, radius);
+        grad.addColorStop(0, hasFire ? 'rgba(251, 146, 60, 0.55)' : 'rgba(251, 146, 60, 0.25)');
+        grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     for (const s of gameState.settlements) {
       if (s.isAbandoned) continue;
       drawSettlementIcon(

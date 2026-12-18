@@ -3,6 +3,7 @@ import type {
   ChronicleEvent,
   ChronicleEventMetadata,
   ChronicleEventType,
+  DayPhase,
   EventImportance,
   ICraftingEngine,
   Season,
@@ -207,6 +208,9 @@ export function runSingleTick(
   state.year = year;
   state.season = season;
   state.tickInSeason = tickInSeason;
+  state.dayInSeason = Math.floor((tickInSeason - 1) / 4) + 1;
+  const phases: readonly DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
+  state.dayPhase = phases[(tickInSeason - 1) % 4]!;
   state.totalTicks += 1;
 
   if (state.researchBoostTicks && state.researchBoostTicks > 0) {

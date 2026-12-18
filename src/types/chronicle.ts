@@ -3,6 +3,7 @@ import type { PhysicalAction } from './crafting';
 import type { TechTier } from './material';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
 
 /**
  * Waga wydarzenia od 1 (drobna czynność) do 5 (przełom cywilizacyjny lub katastrofa).

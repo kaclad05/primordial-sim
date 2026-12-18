@@ -286,6 +286,18 @@ export class InteractiveSimulationSession {
     };
   }
 
+  stepDay(): TickStepResult[] {
+    const results: TickStepResult[] = [];
+    for (let i = 0; i < 4; i++) {
+      const res = this.stepTick();
+      results.push(res);
+      if (!res.advanced || res.seasonEnded || res.triggeredDilemma || res.isExtinct) {
+        break;
+      }
+    }
+    return results;
+  }
+
   stepSeason(): TickStepResult[] {
     const results: TickStepResult[] = [];
     const maxSteps = this.runtime.ticksPerSeason;

@@ -2,6 +2,7 @@ import type {
   AgentRole,
   AgentTrait,
   CauseOfDeath,
+  DayPhase,
   DiplomaticStatus,
   Season,
   TechTier,
@@ -42,6 +43,7 @@ export interface UiDictionary {
     noDeaths: string;
   };
   seasons: Record<Season, string>;
+  dayPhases: Record<DayPhase, string>;
   weather: Record<WeatherType, string>;
   eras: Record<TechTier, string>;
   roles: Record<AgentRole, string>;

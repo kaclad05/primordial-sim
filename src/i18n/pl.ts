@@ -38,6 +38,12 @@ export const PL_DICTIONARY: UiDictionary = {
     autumn: 'Jesień',
     winter: 'Zima',
   },
+  dayPhases: {
+    dawn: 'Świt',
+    day: 'Dzień',
+    dusk: 'Wieczór',
+    night: 'Noc',
+  },
   weather: {
     clear: 'Pogodnie',
     rain: 'Ulewa',

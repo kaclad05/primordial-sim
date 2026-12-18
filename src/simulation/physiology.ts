@@ -58,6 +58,13 @@ export function applyAgentPhysiologyAndAging(
       hungerDelta = Math.max(1, hungerDelta - balance.restingHungerReduction);
     }
     agent.hunger = Math.min(100, Math.max(0, agent.hunger + hungerDelta));
+    if (
+      state.dayPhase === 'night' &&
+      (action === 'hunt' || action === 'mine' || action === 'forage') &&
+      !agent.inventory.some((item) => item.traits.includes('lighting'))
+    ) {
+      agent.energy = Math.max(0, agent.energy - 4);
+    }
 
     if (state.temperature < balance.comfortTemperature) {
       const coldGap = balance.comfortTemperature - state.temperature;

@@ -1,5 +1,5 @@
 import type { Agent, CauseOfDeath } from './agent';
-import type { ChronicleEvent, Season } from './chronicle';
+import type { ChronicleEvent, DayPhase, Season } from './chronicle';
 import type { Recipe } from './crafting';
 import type { PendingDilemma, SettlementDirectives } from './gameplay';
 import type { Item, TechTier } from './material';
@@ -115,6 +115,8 @@ export interface WorldState {
   year: number;
   season: Season;
   tickInSeason: number;
+  dayInSeason?: number;
+  dayPhase?: DayPhase;
   totalTicks: number;
   weather: WeatherType;
   /** Temperatura otoczenia w stopniach Celsjusza */

@@ -315,6 +315,20 @@ export function planAgentDecision(
     }
   }
 
+  if (state.dayPhase === 'night') {
+    const hasLight = agent.inventory.some((i) => i.traits.includes('lighting'));
+    if (agent.energy < 82 && eatScore < 95 && warmUpScore < 90) {
+      restScore += 32 + (hasLight ? -8 : 0);
+    }
+    if (!hasLight && totalFood >= aliveCount) {
+      forageScore = Math.max(0, forageScore - 16);
+      huntScore = Math.max(0, huntScore - 18);
+      mineScore = Math.max(0, mineScore - 16);
+    }
+  } else if (state.dayPhase === 'dusk' && craftScore > 0) {
+    craftScore += 6;
+  }
+
   const directiveScores = {
     forageScore,
     huntScore,

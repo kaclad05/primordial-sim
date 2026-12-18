@@ -11,7 +11,7 @@ export type PlayerControlStyle = 'observer' | 'guardian' | 'chieftain';
 /**
  * Prędkość symulacji w trybie interaktywnym.
  */
-export type GameSpeed = 'paused' | '1x' | '2x' | '4x';
+export type GameSpeed = 'paused' | '1x' | '2x' | '4x' | '8x';
 
 /**
  * Dostępne tryby rozgrywki.

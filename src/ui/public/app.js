@@ -44,8 +44,8 @@ function syncLoopTimer() {
     timerId = null;
   }
   if (!gameState || gameState.isPaused || gameState.summary?.survived === false) return;
-  const intervals = { '1x': 800, '2x': 400, '4x': 200 };
-  const ms = intervals[gameState.speed] || 800;
+  const intervals = { '1x': 1500, '2x': 750, '4x': 350, '8x': 100 };
+  const ms = intervals[gameState.speed] || 1500;
   timerId = setInterval(async () => {
     if (!gameState || gameState.isPaused) return;
     await apiPost('/api/game/step', { action: 'tick' });
@@ -57,9 +57,12 @@ function renderHud() {
   const { summary, dictionary: d, epochProgress, biome } = gameState;
   const isEn = gameState.locale === 'en';
   const seasonLabel = d.seasons[summary.season] || summary.season;
+  const phaseLabel = d.dayPhases?.[summary.dayPhase] || summary.dayPhase || '';
+  const dayNum = summary.dayInSeason ?? 1;
   const weatherLabel = d.weather[summary.weather] || summary.weather;
 
-  document.getElementById('hudDate').textContent = `${isEn ? 'Year' : 'Rok'} ${summary.year} • ${seasonLabel}`;
+  document.getElementById('hudDate').textContent =
+    `${isEn ? 'Yr' : 'Rok'} ${summary.year} • ${seasonLabel} • ${isEn ? 'Day' : 'Dzień'} ${dayNum} • ${phaseLabel}`;
   document.getElementById('hudWeather').textContent = `${weatherLabel} (${summary.temperature}°C)`;
   document.getElementById('hudEra').textContent = summary.eraName;
   document.getElementById('hudPop').textContent = `👥 ${summary.finalAlivePopulation}`;
@@ -75,6 +78,7 @@ function renderHud() {
   document.getElementById('tabDirectivesBtn').textContent = isEn ? 'Directives' : 'Dyrektywy';
   document.getElementById('tabCodexBtn').textContent = d.tabs.discoveries;
   document.getElementById('tabClanBtn').textContent = d.tabs.population;
+  document.getElementById('stepDayBtn').textContent = isEn ? '+1 Day' : '+1 Dzień';
   document.getElementById('stepSeasonBtn').textContent = isEn ? '+1 Season' : '+1 Pora';
   document.getElementById('mapTitle').textContent = isEn ? 'Cartographic World Map' : 'Mapa Kartograficzna Świata';
 
@@ -198,6 +202,7 @@ window.assignRole = (settlementId, agentId, role) => apiPost('/api/game/role', {
 document.querySelectorAll('.speed-btn').forEach((btn) => {
   btn.addEventListener('click', () => apiPost('/api/game/speed', { speed: btn.dataset.speed }));
 });
+document.getElementById('stepDayBtn').addEventListener('click', () => apiPost('/api/game/step', { action: 'day' }));
 document.getElementById('stepSeasonBtn').addEventListener('click', () => apiPost('/api/game/step', { action: 'season' }));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {

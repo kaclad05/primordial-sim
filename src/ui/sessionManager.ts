@@ -80,11 +80,13 @@ export class UiSessionManager {
     return this.buildSnapshot(locale);
   }
 
-  step(kind: 'tick' | 'season', locale: Locale = 'pl') {
+  step(kind: 'tick' | 'day' | 'season', locale: Locale = 'pl') {
     if (!this.activeSession) this.startNewGame({ lang: locale });
     const session = this.activeSession!;
     if (kind === 'tick') {
       session.stepTick();
+    } else if (kind === 'day') {
+      session.stepDay();
     } else {
       session.stepSeason();
     }
@@ -185,6 +187,8 @@ export class UiSessionManager {
         ...summary,
         year: state.year,
         season: state.season,
+        dayInSeason: state.dayInSeason ?? 1,
+        dayPhase: state.dayPhase ?? 'dawn',
         weather: state.weather,
         temperature: state.temperature,
         eraName: getEraName(summary.highestTier, locale),
