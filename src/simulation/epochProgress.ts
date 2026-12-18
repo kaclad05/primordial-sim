@@ -1,4 +1,26 @@
-import type { GameModeDefinition, GameModeId, WorldState } from '../types';
+import type {
+  GameModeDefinition,
+  GameModeId,
+  GameSpeed,
+  PendingDilemma,
+  SimulationSummary,
+  WorldState,
+} from '../types';
+import type { SummaryTrackers } from './cache';
+
+export const SPEED_TICK_INTERVAL_MS: Record<Exclude<GameSpeed, 'paused'>, number> = {
+  '1x': 800,
+  '2x': 400,
+  '4x': 200,
+};
+
+export interface TickStepResult {
+  advanced: boolean;
+  seasonEnded: boolean;
+  triggeredDilemma: PendingDilemma | null;
+  isExtinct: boolean;
+  isVictoryReached: boolean;
+}
 
 export interface EpochProgressReport {
   modeId: GameModeId;
@@ -72,5 +94,42 @@ export function evaluateEpochProgress(
     allGoalsCompleted,
     targetYearsReached,
     isVictoryReached,
+  };
+}
+
+export function buildSimulationSummary(
+  runtime: { seedStr: string; state: WorldState; trackers: SummaryTrackers },
+  yearsSimulated: number,
+): SimulationSummary {
+  const { seedStr, state, trackers } = runtime;
+  const finalAlivePopulation = state.population.filter((a) => a.status === 'alive').length;
+
+  return {
+    seed: seedStr,
+    yearsSimulated: state.isExtinct ? (state.extinctionYear ?? state.year) : yearsSimulated,
+    survived: !state.isExtinct,
+    extinctionYear: state.isExtinct ? state.extinctionYear : undefined,
+    peakPopulation: trackers.peakPopulation,
+    finalAlivePopulation,
+    highestTier: state.highestTierReached,
+    fireDiscoveredYear: trackers.fireDiscoveredYear,
+    ceramicsDiscoveredYear: trackers.ceramicsDiscoveredYear,
+    bronzeDiscoveredYear: trackers.bronzeDiscoveredYear,
+    ironDiscoveredYear: trackers.ironDiscoveredYear,
+    classicalDiscoveredYear: trackers.classicalDiscoveredYear,
+    deathsByCause: { ...trackers.deathsByCause },
+    technologiesLostCount: trackers.technologiesLostCount,
+    technologiesRediscoveredCount: trackers.technologiesRediscoveredCount,
+    archivedTechnologiesCount: trackers.archivedTechnologiesCount,
+    winterRitualsCount: trackers.winterRitualsCount,
+    schismsCount: trackers.schismsCount,
+    epidemicsCount: trackers.epidemicsCount,
+    treatiesCount: trackers.treatiesCount,
+    conquestsCount: trackers.conquestsCount,
+    diffusedTechnologiesCount: trackers.diffusedTechnologiesCount,
+    settlementsFoundedCount: state.settlements ? state.settlements.length : undefined,
+    activeSettlementsCount: state.settlements
+      ? state.settlements.filter((s) => !s.isAbandoned).length
+      : undefined,
   };
 }

@@ -90,4 +90,12 @@ export class SeededRNG {
     }
     return copy;
   }
+
+  getState(): number {
+    return this.state;
+  }
+
+  setState(state: number): void {
+    this.state = state | 0;
+  }
 }

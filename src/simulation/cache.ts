@@ -258,3 +258,38 @@ export function refreshAliveAgentCounts(
   cache.stockOre = ore;
 }
 
+export function rebuildTickCacheFromState(
+  state: WorldState,
+  catalog: MaterialCatalog,
+): TickCache {
+  const cache = createTickCache();
+  for (let i = 0; i < state.biome.communalStore.length; i++) {
+    const item = state.biome.communalStore[i]!;
+    catalog.getItemRole(item);
+    addStoreItemToCache(cache, item);
+  }
+  for (let i = 0; i < state.population.length; i++) {
+    const inv = state.population[i]!.inventory;
+    for (let j = 0; j < inv.length; j++) {
+      catalog.getItemRole(inv[j]!);
+    }
+  }
+  if (state.settlements) {
+    for (let i = 0; i < state.settlements.length; i++) {
+      const store = state.settlements[i]!.biome.communalStore;
+      for (let j = 0; j < store.length; j++) {
+        catalog.getItemRole(store[j]!);
+      }
+    }
+  }
+  cache.fireKnown = state.discoveries.some(
+    (d) =>
+      d.isCurrentlyKnown &&
+      (d.itemId === 'fire' ||
+        d.itemId === 'campfire' ||
+        catalog.getItemRoleById(d.itemId) === 'campfire'),
+  );
+  return cache;
+}
+
+

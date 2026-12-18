@@ -170,4 +170,16 @@ export class NameRegistry {
     this.usedNames.add(fallback);
     return fallback;
   }
+
+  getSnapshot(): { usedNames: string[]; counter: number } {
+    return {
+      usedNames: [...this.usedNames],
+      counter: this.counter,
+    };
+  }
+
+  restoreSnapshot(snapshot: { usedNames: string[]; counter: number }): void {
+    this.usedNames = new Set(snapshot.usedNames);
+    this.counter = snapshot.counter;
+  }
 }

@@ -1,12 +1,12 @@
 import { defaultCraftingEngine } from '../crafting';
 import type { ICraftingEngine, SimulationConfig, SimulationResult } from '../types';
 import { BALANCE_CONFIG, type BalanceConfig } from './config';
+import { buildSimulationSummary } from './epochProgress';
 import {
   InteractiveSimulationSession,
   type InteractiveSessionOptions,
 } from './interactive';
 import {
-  buildSimulationSummary,
   createSimulationRuntime,
   runEndOfSeason,
   runSingleTick,

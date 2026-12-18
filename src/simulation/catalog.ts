@@ -170,6 +170,10 @@ export function buildMaterialCatalog(craftingEngine: ICraftingEngine): MaterialC
   const getItemRoleById = (id: string): ItemRole => {
     const cached = roleById.get(id);
     if (cached) return cached;
+    if (id === 'fire' || id === 'campfire') {
+      roleById.set(id, 'campfire');
+      return 'campfire';
+    }
     const sample = getSampleItem(id);
     if (sample) return getItemRole(sample);
     return 'other';

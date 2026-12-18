@@ -60,6 +60,8 @@ export interface SimulationRuntime {
   nextAgentId: () => string;
   nextEventId: () => string;
   nextInstanceId: () => string;
+  getSeqCounters: () => { agentSeq: number; eventSeq: number; itemSeq: number };
+  setSeqCounters: (c: { agentSeq: number; eventSeq: number; itemSeq: number }) => void;
   emitEvent: (
     type: ChronicleEventType,
     importance: EventImportance,
@@ -131,6 +133,12 @@ export function createSimulationRuntime(
     nextAgentId,
     nextEventId,
     nextInstanceId,
+    getSeqCounters: () => ({ agentSeq, eventSeq, itemSeq }),
+    setSeqCounters: (c) => {
+      agentSeq = c.agentSeq;
+      eventSeq = c.eventSeq;
+      itemSeq = c.itemSeq;
+    },
     emitEvent: undefined as unknown as SimulationRuntime['emitEvent'],
     orderIndices: [],
     plans: [],
@@ -359,41 +367,4 @@ export function runEndOfSeason(runtime: SimulationRuntime, season: Season): void
   checkMilestones(state, trackers, emitEvent);
 
   runtime.simConfig.onSeasonEnd?.(state, runtime.seasonEvents);
-}
-
-export function buildSimulationSummary(
-  runtime: SimulationRuntime,
-  yearsSimulated: number,
-): SimulationSummary {
-  const { seedStr, state, trackers } = runtime;
-  const finalAlivePopulation = state.population.filter((a) => a.status === 'alive').length;
-
-  return {
-    seed: seedStr,
-    yearsSimulated: state.isExtinct ? (state.extinctionYear ?? state.year) : yearsSimulated,
-    survived: !state.isExtinct,
-    extinctionYear: state.isExtinct ? state.extinctionYear : undefined,
-    peakPopulation: trackers.peakPopulation,
-    finalAlivePopulation,
-    highestTier: state.highestTierReached,
-    fireDiscoveredYear: trackers.fireDiscoveredYear,
-    ceramicsDiscoveredYear: trackers.ceramicsDiscoveredYear,
-    bronzeDiscoveredYear: trackers.bronzeDiscoveredYear,
-    ironDiscoveredYear: trackers.ironDiscoveredYear,
-    classicalDiscoveredYear: trackers.classicalDiscoveredYear,
-    deathsByCause: { ...trackers.deathsByCause },
-    technologiesLostCount: trackers.technologiesLostCount,
-    technologiesRediscoveredCount: trackers.technologiesRediscoveredCount,
-    archivedTechnologiesCount: trackers.archivedTechnologiesCount,
-    winterRitualsCount: trackers.winterRitualsCount,
-    schismsCount: trackers.schismsCount,
-    epidemicsCount: trackers.epidemicsCount,
-    treatiesCount: trackers.treatiesCount,
-    conquestsCount: trackers.conquestsCount,
-    diffusedTechnologiesCount: trackers.diffusedTechnologiesCount,
-    settlementsFoundedCount: state.settlements ? state.settlements.length : undefined,
-    activeSettlementsCount: state.settlements
-      ? state.settlements.filter((s) => !s.isAbandoned).length
-      : undefined,
-  };
 }

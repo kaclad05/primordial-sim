@@ -39,7 +39,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
   Dodaj możliwość wydawania dyrektyw dla osady (np. nacisk na żywność / opał / eksperymenty / migrację / handel) oraz kolejkę interaktywnych wydarzeń wymagających decyzji gracza, bez łamania determinizmu dla zadanego seeda i bez psucia trybu CLI/benchmarku.
   ```
 
-- [ ] **2.3. System Save / Load i meta-progresja**
+- [x] **2.3. System Save / Load i meta-progresja**
   ```text
   Zaimplementuj pełny system zapisu i wczytu stanu gry (Save/Load) do plików JSON z wersjonowaniem schematu, automatycznym zapisem co 5 lat oraz obsługą wielu slotów zapisu.
   Dodaj testy sprawdzające, że wczytany stan kontynuuje symulację dokładnie tak samo jak stan sprzed zapisu (pełny determinizm).

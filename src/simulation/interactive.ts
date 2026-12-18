@@ -9,6 +9,7 @@ import type {
   PendingDilemma,
   PlayerCommand,
   PlayerControlStyle,
+  SerializedSessionState,
   SettlementDirectives,
   SimulationConfig,
   SimulationResult,
@@ -22,21 +23,20 @@ import {
   assignAgentRoleOverride,
   setSettlementDirectives,
 } from './directivesSupport';
-import { type EpochProgressReport, evaluateEpochProgress } from './epochProgress';
+import {
+  type EpochProgressReport,
+  SPEED_TICK_INTERVAL_MS,
+  type TickStepResult,
+  buildSimulationSummary,
+  evaluateEpochProgress,
+} from './epochProgress';
 import {
   type SimulationRuntime,
-  buildSimulationSummary,
   createSimulationRuntime,
   runEndOfSeason,
   runSingleTick,
 } from './stepCore';
 import { SEASONS } from './world';
-
-export const SPEED_TICK_INTERVAL_MS: Record<Exclude<GameSpeed, 'paused'>, number> = {
-  '1x': 800,
-  '2x': 400,
-  '4x': 200,
-};
 
 export interface InteractiveSessionOptions {
   gameMode?: GameModeId;
@@ -44,22 +44,19 @@ export interface InteractiveSessionOptions {
   initialSpeed?: GameSpeed;
   pauseOnDilemma?: boolean;
   enableDilemmas?: boolean;
+  autosaveIntervalYears?: number;
+  onAutosave?: (session: InteractiveSimulationSession, year: number) => void;
 }
 
-export interface TickStepResult {
-  advanced: boolean;
-  seasonEnded: boolean;
-  triggeredDilemma: PendingDilemma | null;
-  isExtinct: boolean;
-  isVictoryReached: boolean;
-}
-
-export type { EpochProgressReport };
+export { SPEED_TICK_INTERVAL_MS };
+export type { EpochProgressReport, TickStepResult };
 
 export class InteractiveSimulationSession {
   private readonly runtime: SimulationRuntime;
   private readonly modeDef: GameModeDefinition;
   private readonly enableDilemmas: boolean;
+  private readonly autosaveIntervalYears: number;
+  private readonly onAutosave?: (session: InteractiveSimulationSession, year: number) => void;
   private readonly commandLog: PlayerCommand[] = [];
 
   private speed: GameSpeed;
@@ -86,6 +83,8 @@ export class InteractiveSimulationSession {
     this.controlStyle = options?.controlStyle ?? this.modeDef.defaultControlStyle;
     this.pauseOnDilemma = options?.pauseOnDilemma ?? this.modeDef.pauseOnDilemmaByDefault;
     this.enableDilemmas = options?.enableDilemmas ?? true;
+    this.autosaveIntervalYears = Math.max(0, options?.autosaveIntervalYears ?? 5);
+    this.onAutosave = options?.onAutosave;
 
     const initialSpeed = options?.initialSpeed ?? 'paused';
     this.speed = initialSpeed;
@@ -94,41 +93,15 @@ export class InteractiveSimulationSession {
     }
   }
 
-  getState(): WorldState {
-    return this.runtime.state;
-  }
-
-  getSpeed(): GameSpeed {
-    return this.speed;
-  }
-
-  isPaused(): boolean {
-    return this.speed === 'paused' || this.pausedForDilemma;
-  }
-
-  isPausedForDilemma(): boolean {
-    return this.pausedForDilemma;
-  }
-
-  getControlStyle(): PlayerControlStyle {
-    return this.controlStyle;
-  }
-
-  getPauseOnDilemma(): boolean {
-    return this.pauseOnDilemma;
-  }
-
-  getGameMode(): GameModeDefinition {
-    return this.modeDef;
-  }
-
-  getPendingDilemmas(): readonly PendingDilemma[] {
-    return this.runtime.state.pendingDilemmas ?? [];
-  }
-
-  getCommandLog(): readonly PlayerCommand[] {
-    return this.commandLog;
-  }
+  getState(): WorldState { return this.runtime.state; }
+  getSpeed(): GameSpeed { return this.speed; }
+  isPaused(): boolean { return this.speed === 'paused' || this.pausedForDilemma; }
+  isPausedForDilemma(): boolean { return this.pausedForDilemma; }
+  getControlStyle(): PlayerControlStyle { return this.controlStyle; }
+  getPauseOnDilemma(): boolean { return this.pauseOnDilemma; }
+  getGameMode(): GameModeDefinition { return this.modeDef; }
+  getPendingDilemmas(): readonly PendingDilemma[] { return this.runtime.state.pendingDilemmas ?? []; }
+  getCommandLog(): readonly PlayerCommand[] { return this.commandLog; }
 
   setSpeed(speed: GameSpeed): void {
     this.speed = speed;
@@ -287,8 +260,17 @@ export class InteractiveSimulationSession {
       this.currentTickInSeason = 1;
       this.currentSeasonIdx += 1;
       if (this.currentSeasonIdx >= SEASONS.length) {
+        const completedYear = this.currentYear;
         this.currentSeasonIdx = 0;
         this.currentYear += 1;
+        if (
+          this.onAutosave &&
+          this.autosaveIntervalYears > 0 &&
+          completedYear % this.autosaveIntervalYears === 0 &&
+          !state.isExtinct
+        ) {
+          this.onAutosave(this, completedYear);
+        }
       }
     } else {
       this.currentTickInSeason += 1;
@@ -355,5 +337,47 @@ export class InteractiveSimulationSession {
       events: this.runtime.state.events,
       summary: this.getSummary(),
     };
+  }
+
+  getRuntime(): SimulationRuntime {
+    return this.runtime;
+  }
+
+  getSessionSnapshot(): SerializedSessionState {
+    return {
+      gameMode: this.modeDef.id,
+      controlStyle: this.controlStyle,
+      speed: this.speed,
+      lastActiveSpeed: this.lastActiveSpeed,
+      pauseOnDilemma: this.pauseOnDilemma,
+      pausedForDilemma: this.pausedForDilemma,
+      enableDilemmas: this.enableDilemmas,
+      accumulatedMs: this.accumulatedMs,
+      currentYear: this.currentYear,
+      currentSeasonIdx: this.currentSeasonIdx,
+      currentTickInSeason: this.currentTickInSeason,
+      dilemmaSeq: this.dilemmaSeq,
+      completedGoalIds: [...this.completedGoalIds],
+      commandLog: structuredClone(this.commandLog),
+    };
+  }
+
+  restoreSessionSnapshot(snapshot: SerializedSessionState): void {
+    this.controlStyle = snapshot.controlStyle;
+    this.speed = snapshot.speed;
+    this.lastActiveSpeed = snapshot.lastActiveSpeed;
+    this.pauseOnDilemma = snapshot.pauseOnDilemma;
+    this.pausedForDilemma = snapshot.pausedForDilemma;
+    this.accumulatedMs = snapshot.accumulatedMs;
+    this.currentYear = snapshot.currentYear;
+    this.currentSeasonIdx = snapshot.currentSeasonIdx;
+    this.currentTickInSeason = snapshot.currentTickInSeason;
+    this.dilemmaSeq = snapshot.dilemmaSeq;
+    this.completedGoalIds.clear();
+    for (const id of snapshot.completedGoalIds) {
+      this.completedGoalIds.add(id);
+    }
+    this.commandLog.length = 0;
+    this.commandLog.push(...structuredClone(snapshot.commandLog));
   }
 }
