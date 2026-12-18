@@ -46,3 +46,11 @@ Przed zakończeniem jakiegokolwiek zadania modyfikującego logikę craftingu, AI
 2. `npm test` (`vitest run` — wszystkie testy jednostkowe w `crafting`, `chronicle` i `simulation` na zielono; nowe mechaniki muszą mieć własne testy!)
 3. `npm run benchmark` (100 symulacji × 100 lat — weryfikacja balansu przeżywalności, tempa odkryć Tier 1–5 oraz wydajności)
 4. Dłuższa symulacja testowa (np. `npm run sim -- --years 500 --seed sim-45 --speed instant`) sprawdzająca, czy cywilizacje rozwijają się wieloetapowo bez zablokowania na wczesnych epokach.
+
+---
+
+## 4. Kolejka zadań i synchronizacja między rozmowami (`ROADMAP_STEAM.md`)
+
+- Dalsza kolejka zadań prowadząca do pełnej gry na Steam znajduje się w [ROADMAP_STEAM.md](file:///home/antigravity/kaclad05/primordial-sim/ROADMAP_STEAM.md), a szczegóły głębi symulacji w [TODO.md](file:///home/antigravity/kaclad05/primordial-sim/TODO.md).
+- Po zrealizowaniu kroku z `ROADMAP_STEAM.md` lub `TODO.md` oznacz go jako `[x]` i **zawsze poinformuj użytkownika o stanie gita** (lub wypchnij zmiany na odpowiedni branch, gdy użytkownik o to poprosi), ponieważ użytkownik przełącza się między kontami Google i opiera ciągłość pracy na repozytorium GitHub.
+
