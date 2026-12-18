@@ -6,6 +6,7 @@ import { formatChronicle, scoreDramaticInterest } from '../chronicle';
 import { getCauseOfDeathName, getDictionary, getEraName, getItemName } from '../i18n';
 import { runSimulation } from '../simulation';
 import type { CauseOfDeath, Locale, SimulationMode } from '../types';
+import { appendErrorLog } from './demoAndLogging';
 import { buildPhysicsEncyclopedia } from './encyclopedia';
 import { UiSessionManager } from './sessionManager';
 
@@ -186,6 +187,7 @@ export function createUiServer(saveDir?: string) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8'));
     } catch (err) {
+      appendErrorLog(saveDir ?? join(process.cwd(), '.primordial-saves'), reqUrl.pathname, err);
       const message = err instanceof Error ? err.message : String(err);
       sendJson(res, 500, { error: message });
     }

@@ -1,7 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SimulationEngine } from '../../simulation';
+import { appendErrorLog, isDemoLimitReached } from '../demoAndLogging';
 import { buildPhysicsEncyclopedia } from '../encyclopedia';
 import { UiSessionManager } from '../sessionManager';
 
@@ -52,5 +54,34 @@ describe('UiSessionManager', () => {
     expect(en.operators).toHaveLength(6);
     expect(pl.materials.length).toBeGreaterThanOrEqual(18);
     expect(en.materials.length).toBe(pl.materials.length);
+  });
+
+  it('enforces STEAM_DEMO limits, writes local error logs, and steps 50+ villagers under 16ms/tick', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'primordial-demo-test-'));
+    try {
+      const session = new SimulationEngine({
+        years: 50,
+        seed: 'perf-50',
+        initialPopulation: 55,
+        mode: 'world',
+      }).createSession({ enableDilemmas: false, initialSpeed: '4x' });
+
+      expect(isDemoLimitReached(session.getState(), true)).toBe(false);
+      session.getState().highestTierReached = 3;
+      expect(isDemoLimitReached(session.getState(), true)).toBe(true);
+      expect(isDemoLimitReached(session.getState(), false)).toBe(false);
+
+      appendErrorLog(tempDir, '/api/test', new Error('Sample error'));
+      const logPath = join(tempDir, 'primordial-errors.log');
+      expect(existsSync(logPath)).toBe(true);
+      expect(readFileSync(logPath, 'utf8')).toContain('Sample error');
+
+      const t0 = performance.now();
+      for (let i = 0; i < 20; i++) session.stepTick();
+      const elapsedPerTickMs = (performance.now() - t0) / 20;
+      expect(elapsedPerTickMs).toBeLessThan(16.6);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

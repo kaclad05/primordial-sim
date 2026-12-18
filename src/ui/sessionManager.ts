@@ -21,6 +21,7 @@ import {
   SimulationEngine,
 } from '../simulation';
 import { type SteamworksAdapter, createSteamworksAdapter } from '../steam';
+import { isDemoLimitReached, isSteamDemoMode } from './demoAndLogging';
 import type {
   AgentRole,
   CauseOfDeath,
@@ -158,6 +159,10 @@ export class UiSessionManager {
     return {
       locale,
       dictionary: getDictionary(locale),
+      steamDemo: {
+        enabled: isSteamDemoMode(),
+        limitReached: isDemoLimitReached(state),
+      },
       unlockedAchievements: this.steam.getUnlockedAchievements(),
       speed: session.getSpeed(),
       isPaused: session.isPaused(),

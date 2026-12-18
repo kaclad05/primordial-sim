@@ -348,10 +348,24 @@ document.addEventListener('click', (e) => {
 
 let prevDiscCount = 0;
 let prevDeathCount = 0;
+let demoModalShown = false;
 const origRenderAll = renderAll;
 renderAll = function () {
   origRenderAll();
   if (!gameState) return;
+  if (gameState.steamDemo?.limitReached && !demoModalShown) {
+    demoModalShown = true;
+    const isEn = gameState.locale === 'en';
+    modalBox.innerHTML = `
+      <h2 class="serif">${isEn ? 'Steam Next Fest Demo Complete' : 'Koniec Wersji Demo (Steam Next Fest)'}</h2>
+      <p>${isEn ? 'You have reached the demo milestone! Wishlist primordial-sim on Steam to continue through the Iron & Classical Ages.' : 'Osiągnięto limit wersji demo! Dodaj primordial-sim do listy życzeń na Steam, aby odkryć Epokę Żelaza i Klasyczną.'}</p>
+      <a href="https://store.steampowered.com" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-align:center;background:#c89b3c;color:#18130e;padding:10px 14px;border-radius:6px;font-weight:700;text-decoration:none">
+        ${isEn ? '★ Wishlist on Steam' : '★ Dodaj do listy życzeń na Steam'}
+      </a>
+      <button type="button" onclick="closeModal()">${isEn ? 'Close' : 'Zamknij'}</button>
+    `;
+    modalBackdrop.classList.remove('hidden');
+  }
   window.PrimordialAudio?.updateWeatherAmbient(
     gameState.summary.weather,
     (gameState.biome?.activeFireTicks ?? 0) > 0,
