@@ -9,11 +9,11 @@ import type {
 import type { SummaryTrackers } from './cache';
 
 export const SPEED_TICK_INTERVAL_MS: Record<Exclude<GameSpeed, 'paused'>, number> = {
-  '1x': 1250,
-  '2x': 625,
-  '4x': 312,
-  '8x': 156,
-  '16x': 78,
+  '1x': 250,
+  '2x': 125,
+  '4x': 62,
+  '8x': 31,
+  '16x': 15,
 };
 
 export interface TickStepResult {

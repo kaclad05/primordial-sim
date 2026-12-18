@@ -38,12 +38,24 @@ function syncLoopTimer() {
     timerId = null;
   }
   if (!gameState || gameState.isPaused || gameState.summary?.survived === false) return;
-  const intervals = { '1x': 1250, '2x': 625, '4x': 312, '8x': 156, '16x': 78 };
-  const ms = intervals[gameState.speed] || 1250;
+  const speedConfig = {
+    '1x': { ms: 250, count: 1 },
+    '2x': { ms: 125, count: 1 },
+    '4x': { ms: 125, count: 2 },
+    '8x': { ms: 125, count: 4 },
+    '16x': { ms: 125, count: 8 },
+  };
+  const cfg = speedConfig[gameState.speed] || speedConfig['1x'];
+  let inFlight = false;
   timerId = setInterval(async () => {
-    if (!gameState || gameState.isPaused) return;
-    await apiPost('/api/game/step', { action: 'tick' });
-  }, ms);
+    if (!gameState || gameState.isPaused || inFlight) return;
+    inFlight = true;
+    try {
+      await apiPost('/api/game/step', { action: 'tick', count: cfg.count });
+    } finally {
+      inFlight = false;
+    }
+  }, cfg.ms);
 }
 
 function renderHud() {

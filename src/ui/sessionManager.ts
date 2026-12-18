@@ -81,11 +81,16 @@ export class UiSessionManager {
     return this.buildSnapshot(locale);
   }
 
-  step(kind: 'tick' | 'hour' | 'day' | 'season', locale: Locale = 'pl') {
+  step(kind: 'tick' | 'hour' | 'day' | 'season', locale: Locale = 'pl', count = 1) {
     if (!this.activeSession) this.startNewGame({ lang: locale });
     const session = this.activeSession!;
     if (kind === 'tick') {
-      session.stepTick();
+      const steps = Math.max(1, Math.min(60, Math.floor(count)));
+      if (steps > 1) {
+        session.stepBatch(steps);
+      } else {
+        session.stepTick();
+      }
     } else if (kind === 'hour') {
       session.stepHour();
     } else if (kind === 'day') {

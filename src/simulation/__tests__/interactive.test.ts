@@ -161,8 +161,8 @@ describe('InteractiveSimulationSession', () => {
     expect(sessionB.getState().discoveries.length).toBe(sessionA.getState().discoveries.length);
   });
 
-  it('runs realtime 5-min micro-tick day/night cycle (6 min/day at 1x), multi-tick NPC actions, dailyLog, and 16x speed', () => {
-    expect(SPEED_TICK_INTERVAL_MS['1x'] * 288).toBe(360_000); // 6 minutes per day at 1x
+  it('runs realtime 1-min micro-tick day/night cycle (6 min/day at 1x), multi-tick NPC actions, dailyLog, and 16x speed', () => {
+    expect(SPEED_TICK_INTERVAL_MS['1x'] * 1440).toBe(360_000); // 6 minutes per day at 1x
 
     const session = new SimulationEngine({ years: 5, seed: 'realtime-day-night' }).createSession({
       scale: 'realtime',
@@ -174,7 +174,7 @@ describe('InteractiveSimulationSession', () => {
     expect(session.getState().timeString).toBe('06:00');
     expect(session.getState().dayPhase).toBe('dawn');
 
-    // Step 3 in-game hours (36 micro-ticks)
+    // Step 3 in-game hours (180 micro-ticks)
     session.stepHour();
     session.stepHour();
     session.stepHour();

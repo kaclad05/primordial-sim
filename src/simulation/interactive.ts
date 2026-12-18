@@ -123,6 +123,7 @@ export class InteractiveSimulationSession {
 
   setSpeed(speed: GameSpeed): void {
     this.speed = speed;
+    this.accumulatedMs = 0;
     if (speed !== 'paused') this.lastActiveSpeed = speed;
   }
   togglePause(): GameSpeed {
@@ -289,7 +290,7 @@ export class InteractiveSimulationSession {
     };
   }
 
-  private stepBatch(count: number): TickStepResult[] {
+  stepBatch(count: number): TickStepResult[] {
     const results: TickStepResult[] = [];
     for (let i = 0; i < count; i++) {
       const res = this.stepTick();
@@ -300,7 +301,7 @@ export class InteractiveSimulationSession {
   }
 
   stepHour(): TickStepResult[] {
-    return this.stepBatch(this.scale === 'realtime' ? 12 : 1);
+    return this.stepBatch(this.scale === 'realtime' ? 60 : 1);
   }
 
   stepDay(): TickStepResult[] {

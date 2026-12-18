@@ -109,7 +109,8 @@ export function createUiServer(saveDir?: string) {
               : body.action === 'day'
                 ? 'day'
                 : 'season';
-        return sendJson(res, 200, manager.step(action, (body.lang as Locale) ?? lang));
+        const count = typeof body.count === 'number' ? body.count : 1;
+        return sendJson(res, 200, manager.step(action, (body.lang as Locale) ?? lang, count));
       }
       if (reqUrl.pathname === '/api/game/speed' && req.method === 'POST') {
         const body = await readJsonBody(req);

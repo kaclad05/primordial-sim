@@ -7,7 +7,7 @@ import type { SimulationRuntime } from './stepCore';
 import { advanceWeatherAndEcosystem, refreshAliveAgentCounts, studyArchiveIfNeeded } from './world';
 import { stepWorldMapAndSettlements } from './worldMap';
 
-export const MICRO_TICKS_PER_DAY = 288; // 5 in-game minutes per tick
+export const MICRO_TICKS_PER_DAY = 1440; // 1 in-game minute per tick
 export const REALTIME_DAYS_PER_SEASON = 5;
 export const REALTIME_TICKS_PER_SEASON = MICRO_TICKS_PER_DAY * REALTIME_DAYS_PER_SEASON;
 export const REALTIME_START_MINUTE = 360; // 06:00
@@ -25,15 +25,15 @@ const CAMP_ZONES: Record<string, { x: number; y: number }> = {
 };
 
 const ACTION_DURATION_TICKS: Record<AgentAction, number> = {
-  eat: 4, // 20 min
-  warm_up: 8, // 40 min
-  rest: 12, // 1h nap (or longer at night)
-  sharpen_tool: 10, // 50 min
-  forage: 18, // 1h 30m
-  craft_known: 18, // 1h 30m
-  mine: 24, // 2h
-  experiment: 24, // 2h
-  hunt: 32, // 2h 40m
+  eat: 20, // 20 min
+  warm_up: 40, // 40 min
+  rest: 60, // 1h nap (or longer at night)
+  sharpen_tool: 50, // 50 min
+  forage: 90, // 1h 30m
+  craft_known: 90, // 1h 30m
+  mine: 120, // 2h
+  experiment: 120, // 2h
+  hunt: 160, // 2h 40m
 };
 
 function getActionLabels(action: AgentAction, isNightSleep: boolean): { pl: string; en: string } {
@@ -117,12 +117,12 @@ function stepAgentMovement(agent: Agent): void {
   const dx = tx - agent.campX;
   const dy = ty - agent.campY;
   const dist = Math.hypot(dx, dy);
-  if (dist <= 6) {
+  if (dist <= 1.2) {
     agent.campX = tx;
     agent.campY = ty;
   } else {
-    agent.campX = Math.round((agent.campX + (dx / dist) * 6) * 10) / 10;
-    agent.campY = Math.round((agent.campY + (dy / dist) * 6) * 10) / 10;
+    agent.campX = Math.round((agent.campX + (dx / dist) * 1.2) * 10) / 10;
+    agent.campY = Math.round((agent.campY + (dy / dist) * 1.2) * 10) / 10;
   }
 }
 
@@ -135,7 +135,7 @@ export function runRealtimeMicroTick(
   const { state, balance, rng, catalog, trackers, cache, ctx, emitEvent, mode } = runtime;
 
   const totalDayTick = tickInSeason - 1;
-  const minute = (REALTIME_START_MINUTE + tickInSeason * 5) % 1440;
+  const minute = (REALTIME_START_MINUTE + tickInSeason) % 1440;
   state.year = year;
   state.season = season;
   state.tickInSeason = tickInSeason;
@@ -157,36 +157,36 @@ export function runRealtimeMicroTick(
   }
 
   refreshAliveAgentCounts(state, catalog, aliveAtStart, cache);
-  if (state.biome.archive && state.biome.archive.length > 0 && tickInSeason % 48 === 1) {
+  if (state.biome.archive && state.biome.archive.length > 0 && tickInSeason % 240 === 1) {
     studyArchiveIfNeeded(state, aliveAtStart, catalog, cache);
   }
 
-  // Macro world/ecosystem updates run once every 72 micro-ticks (6 in-game hours) with micro-scaled config
+  // Macro world/ecosystem updates run once every 360 micro-ticks (6 in-game hours) with micro-scaled config
   const microBalance = {
     ...balance,
     ticksPerSeason: REALTIME_TICKS_PER_SEASON,
-    baseHungerGainPerTick: 0.24,
-    activeHungerBonus: 0.1,
-    restingHungerReduction: 0.14,
-    coldLossMultiplier: 0.045,
-    severeStarvationDamage: 0.5,
-    criticalStarvationDamage: 1.5,
-    hypothermiaDamage: 0.5,
-    lethalHypothermiaDamage: 1.5,
-    firePassiveWarmthBonus: 0.8,
+    baseHungerGainPerTick: 0.048,
+    activeHungerBonus: 0.02,
+    restingHungerReduction: 0.028,
+    coldLossMultiplier: 0.009,
+    severeStarvationDamage: 0.1,
+    criticalStarvationDamage: 0.3,
+    hypothermiaDamage: 0.1,
+    lethalHypothermiaDamage: 0.3,
+    firePassiveWarmthBonus: 0.16,
     fireWarmUpRecovery: 18,
-    restEnergyRecovery: 1.15,
-    restHealthRecovery: 0.25,
-    naturalHealthRecovery: 0.08,
+    restEnergyRecovery: 0.23,
+    restHealthRecovery: 0.05,
+    naturalHealthRecovery: 0.016,
     experimentBaseChance: 0.16,
     huntAccidentChance: 0.0025,
     mineAccidentChance: 0.002,
-    oldAgeLowTickDeathChance: balance.oldAgeLowTickDeathChance / 96,
-    oldAgeMidTickDeathChance: balance.oldAgeMidTickDeathChance / 96,
-    oldAgeHighTickDeathChance: balance.oldAgeHighTickDeathChance / 96,
+    oldAgeLowTickDeathChance: balance.oldAgeLowTickDeathChance / 480,
+    oldAgeMidTickDeathChance: balance.oldAgeMidTickDeathChance / 480,
+    oldAgeHighTickDeathChance: balance.oldAgeHighTickDeathChance / 480,
   };
 
-  if (tickInSeason % 72 === 1) {
+  if (tickInSeason % 360 === 1) {
     const prevFire = state.biome.activeFireTicks;
     advanceWeatherAndEcosystem(
       state,
@@ -231,7 +231,7 @@ export function runRealtimeMicroTick(
           : planAgentDecision(agent, microCtx, aliveAtStart.length);
 
       const isNightSleep = plan.action === 'rest' && state.dayPhase === 'night';
-      const duration = isNightSleep ? 72 : ACTION_DURATION_TICKS[plan.action];
+      const duration = isNightSleep ? 360 : ACTION_DURATION_TICKS[plan.action];
       const labels = getActionLabels(plan.action, isNightSleep);
       const zone = CAMP_ZONES[plan.action] ?? { x: 50, y: 50 };
 
@@ -245,7 +245,7 @@ export function runRealtimeMicroTick(
       agent.campTargetY = zone.y + Math.round(rng.range(-6, 6));
     }
 
-    // Gradual tick-by-tick energy/rest updates so the player sees live changes every 5 min
+    // Gradual tick-by-tick energy/rest updates so the player sees live changes every minute
     if (agent.currentAction === 'rest') {
       agent.energy = Math.min(100, agent.energy + microBalance.restEnergyRecovery);
       if (agent.hunger < 65 && agent.warmth > 35) {
@@ -255,7 +255,7 @@ export function runRealtimeMicroTick(
         agent.actionTicksRemaining = 1;
       }
     } else if (agent.currentAction !== 'eat' && agent.currentAction !== 'warm_up') {
-      const fatigue = agent.currentAction === 'hunt' || agent.currentAction === 'mine' ? 0.34 : 0.22;
+      const fatigue = agent.currentAction === 'hunt' || agent.currentAction === 'mine' ? 0.068 : 0.044;
       agent.energy = Math.max(0, agent.energy - fatigue);
     }
 
@@ -302,7 +302,7 @@ export function runRealtimeMicroTick(
   );
 
   const survivors = aliveAtStart.filter((a) => a.status === 'alive');
-  if (tickInSeason % 24 === 1) {
+  if (tickInSeason % 120 === 1) {
     handleSocialInteractions(state, catalog, microBalance, rng, trackers, cache, survivors, emitEvent);
   }
 
