@@ -58,3 +58,10 @@ Przed zakończeniem jakiegokolwiek zadania modyfikującego logikę craftingu, AI
 - Eksporty publiczne modułu powinny pozostać stabilne poprzez plik wejściowy (`index.ts` lub cienki barrel, np. `world.ts`, `ai.ts`).
 - W `src/simulation/` obowiązuje **zakaz `console.log`** (komunikacja wyłącznie przez `WorldState`, `SimulationResult`, `onSeasonEnd` i `ChronicleEvent`).
 
+---
+
+## 5. Kolejka zadań i synchronizacja między rozmowami (`ROADMAP_STEAM.md`)
+
+- Dalsza kolejka zadań prowadząca do pełnej gry na Steam znajduje się w [ROADMAP_STEAM.md](file:///home/antigravity/kaclad05/primordial-sim/ROADMAP_STEAM.md), a szczegóły głębi symulacji w [TODO.md](file:///home/antigravity/kaclad05/primordial-sim/TODO.md).
+- Po zrealizowaniu kroku z `ROADMAP_STEAM.md` lub `TODO.md` oznacz go jako `[x]` i **zawsze poinformuj użytkownika o stanie gita** (lub wypchnij zmiany na odpowiedni branch, gdy użytkownik o to poprosi), ponieważ użytkownik przełącza się między kontami Google i opiera ciągłość pracy na repozytorium GitHub.
+
