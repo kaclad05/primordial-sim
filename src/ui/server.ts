@@ -10,6 +10,7 @@ import type { CauseOfDeath, Locale, SimulationMode } from '../types';
 import { appendErrorLog } from './demoAndLogging';
 import { buildPhysicsEncyclopedia } from './encyclopedia';
 import { UiSessionManager } from './sessionManager';
+import { buildFullTechCatalog } from './techCatalog';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(__dirname, 'public');
@@ -79,6 +80,7 @@ function handleSimulateApi(url: URL) {
       requiresFire: d.recipe.requiredHeat > 0,
       requiresKiln: d.recipe.requiredHeat >= 900,
     })),
+    techCatalog: buildFullTechCatalog(locale),
     chronicleLines,
   };
 }

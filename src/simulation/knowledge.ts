@@ -258,19 +258,14 @@ export function killAgent(
   }
   agent.inventory = [];
   const causeLabelPl: Record<CauseOfDeath, string> = {
-    starvation: 'głodu',
-    hypothermia: 'wychłodzenia',
-    old_age: 'podeszłego wieku',
-    conflict: 'walki w osadzie',
-    accident: 'nieszczęśliwego wypadku',
+    starvation: 'głodu', hypothermia: 'wychłodzenia', old_age: 'podeszłego wieku',
+    conflict: 'walki w osadzie', accident: 'nieszczęśliwego wypadku',
   };
-
   const settlementName =
     state.settlements?.find((s) => s.id === agent.settlementId)?.name ?? 'Osada Macierzysta';
-  const timeStampNote =
-    state.dayInSeason !== undefined && state.timeString
-      ? ` (Dzień ${state.dayInSeason}, ${state.timeString}, ${settlementName})`
-      : ` (${settlementName})`;
+  const timeStampNote = state.dayInSeason !== undefined && state.timeString
+    ? ` (Dzień ${state.dayInSeason}, ${state.timeString}, ${settlementName})`
+    : ` (${settlementName})`;
 
   emitEvent(
     'death',
@@ -279,12 +274,8 @@ export function killAgent(
     [agent.name],
     `${agent.name} (wiek ${Math.floor(agent.age)} l.) umiera z powodu ${causeLabelPl[cause]}${timeStampNote}.`,
     {
-      causeOfDeath: cause,
-      victimName: agent.name,
-      populationAlive: aliveAfterDeath.length,
-      settlementName,
-      dayInSeason: state.dayInSeason,
-      timeString: state.timeString,
+      causeOfDeath: cause, victimName: agent.name, populationAlive: aliveAfterDeath.length,
+      settlementName, dayInSeason: state.dayInSeason, timeString: state.timeString,
     },
   );
 

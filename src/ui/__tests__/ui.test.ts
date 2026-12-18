@@ -23,6 +23,12 @@ describe('UiSessionManager', () => {
       expect(initial.summary.year).toBe(1);
       expect(initial.isPaused).toBe(true);
       expect(initial.map).not.toBeNull();
+      expect(initial.biome.shelterCount).toBe(0);
+      expect(initial.biome.activeFireTicks).toBe(0);
+      expect(initial.biome.soilHealth).toBeGreaterThan(0);
+      expect(initial.biome.soilHealth).toBeLessThanOrEqual(150);
+      expect(initial.techCatalog.length).toBeGreaterThanOrEqual(65);
+      expect(initial.techCatalog.some((t: { tier: number }) => t.tier === 5)).toBe(true);
 
       const afterSpeed = manager.setSpeed('2x', 'en');
       expect(afterSpeed.speed).toBe('2x');

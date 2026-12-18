@@ -22,6 +22,7 @@ import {
 } from '../simulation';
 import { type SteamworksAdapter, createSteamworksAdapter } from '../steam';
 import { isDemoLimitReached, isSteamDemoMode } from './demoAndLogging';
+import { buildFullTechCatalog } from './techCatalog';
 import type {
   AgentRole,
   CauseOfDeath,
@@ -239,23 +240,28 @@ export class UiSessionManager {
         deathsSummary,
       },
       map: state.map ?? null,
-      settlements: (state.settlements ?? []).map((s) => ({
-        id: s.id,
-        name: s.name,
-        x: s.x,
-        y: s.y,
-        tileBiome: s.tileBiome,
-        foundedYear: s.foundedYear,
-        highestTierReached: s.highestTierReached,
-        relations: s.relations,
-        isAbandoned: s.isAbandoned,
-        stocks: s.biome.stocks,
-        shelterCount: s.biome.shelterCount,
-        granaryCount: s.biome.granaryCount ?? 0,
-        stoneBuildingCount: s.biome.stoneBuildingCount ?? 0,
-        hasKiln: s.biome.hasKiln,
-        hasWrittenRecords: s.biome.hasWrittenRecords ?? false,
-      })),
+      settlements: (state.settlements ?? []).map((s) => {
+        const tile = state.map?.tiles.find((t) => t.x === s.x && t.y === s.y);
+        return {
+          id: s.id,
+          name: s.name,
+          x: s.x,
+          y: s.y,
+          tileBiome: s.tileBiome,
+          foundedYear: s.foundedYear,
+          highestTierReached: s.highestTierReached,
+          relations: s.relations,
+          isAbandoned: s.isAbandoned,
+          stocks: s.biome.stocks,
+          shelterCount: s.biome.shelterCount,
+          granaryCount: s.biome.granaryCount ?? 0,
+          stoneBuildingCount: s.biome.stoneBuildingCount ?? 0,
+          livestockCount: s.biome.livestockCount ?? 0,
+          soilHealth: tile?.soilHealth ?? tile?.fertility ?? 1,
+          hasKiln: s.biome.hasKiln,
+          hasWrittenRecords: s.biome.hasWrittenRecords ?? false,
+        };
+      }),
       biome: {
         stocks: state.biome.stocks,
         activeFireTicks: state.biome.activeFireTicks,
@@ -263,9 +269,42 @@ export class UiSessionManager {
         granaryCount: state.biome.granaryCount ?? 0,
         stoneBuildingCount: state.biome.stoneBuildingCount ?? 0,
         cartCount: state.biome.cartCount ?? 0,
+        livestockCount: state.biome.livestockCount ?? 0,
+        plantedCrops: state.biome.plantedCrops ?? 0,
+        soilHealth: Math.round(
+          ((state.settlements?.[0]
+            ? state.map?.tiles.find(
+                (t) => t.x === state.settlements![0]!.x && t.y === state.settlements![0]!.y,
+              )?.soilHealth
+            : undefined) ?? 1) * 100,
+        ),
+        storedFood: state.biome.communalStore.filter((i) => i.properties.edibility > 0).length,
         hasKiln: state.biome.hasKiln,
         hasWrittenRecords: state.biome.hasWrittenRecords ?? false,
+        archiveCount: state.biome.archive?.length ?? 0,
+        archiveRecords: (state.biome.archive ?? []).slice(0, 20).map((ar) => ({
+          recipeId: ar.recipeId,
+          itemName: getItemName(ar.itemId, locale, ar.itemNamePl),
+          medium: ar.mediumNamePl,
+        })),
+        communalStoreSummary: Object.values(
+          state.biome.communalStore.reduce<
+            Record<string, { itemId: string; name: string; tier: number; count: number }>
+          >((acc, item) => {
+            if (!acc[item.id]) {
+              acc[item.id] = {
+                itemId: item.id,
+                name: getItemName(item.id, locale, item.namePl),
+                tier: item.tier,
+                count: 0,
+              };
+            }
+            acc[item.id]!.count += 1;
+            return acc;
+          }, {}),
+        ),
       },
+      techCatalog: buildFullTechCatalog(locale),
       discoveries: state.discoveries.map((d) => ({
         itemId: d.itemId,
         itemName: getItemName(d.itemId, locale, d.itemNamePl),

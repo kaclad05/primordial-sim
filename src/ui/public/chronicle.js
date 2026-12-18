@@ -20,6 +20,7 @@
   let chronicleFilter = 'all';
   let chronicleSearch = '';
   let codexView = 'tree';
+  let techBranchFilter = 'all';
   let selectedTechId = null;
 
   function escapeHtml(s) {
@@ -171,6 +172,16 @@
     return { byId, edges };
   }
 
+  const BRANCHES = [
+    { id: 'all', pl: 'Wszystkie', en: 'All' },
+    { id: 'survival', pl: '🔥 Przetrwanie', en: '🔥 Survival' },
+    { id: 'tools', pl: '⚒️ Narzędzia', en: '⚒️ Tools' },
+    { id: 'food', pl: '🌾 Żywność', en: '🌾 Food' },
+    { id: 'pottery', pl: '🏺 Budowle', en: '🏺 Craft & Stone' },
+    { id: 'metallurgy', pl: '⚙️ Metale', en: '⚙️ Metallurgy' },
+    { id: 'culture', pl: '📜 Pismo', en: '📜 Culture' },
+  ];
+
   function drawTechConnectors(container, edges, highlightId) {
     const svg = container.querySelector('.tech-tree-svg');
     if (!svg) return;
@@ -179,6 +190,8 @@
     svg.setAttribute('height', String(container.scrollHeight));
     const paths = [];
     for (const e of edges) {
+      const isActive = highlightId && (e.from === highlightId || e.to === highlightId);
+      if (edges.length > 30 && !isActive) continue;
       const fromEl = container.querySelector(`[data-tech-id="${e.from}"]`);
       const toEl = container.querySelector(`[data-tech-id="${e.to}"]`);
       if (!fromEl || !toEl) continue;
@@ -189,100 +202,110 @@
       const x2 = r2.left - rect.left + container.scrollLeft;
       const y2 = r2.top + r2.height / 2 - rect.top + container.scrollTop;
       const cx = (x1 + x2) / 2;
-      const isActive = highlightId && (e.from === highlightId || e.to === highlightId);
       paths.push(`<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" class="tech-edge ${isActive ? 'active' : ''}" />`);
     }
     svg.innerHTML = paths.join('');
   }
 
-  const TECH_ROADMAP = [
-    { itemId: 'tinder', pl: 'Hubka', en: 'Tinder', tier: 1, action: 'rub', inputIds: [] },
-    { itemId: 'fire', pl: 'Ogień', en: 'Fire', tier: 1, action: 'rub', inputIds: ['tinder'] },
-    { itemId: 'flint_blade', pl: 'Krzemienne ostrze', en: 'Flint Blade', tier: 1, action: 'strike', inputIds: [] },
-    { itemId: 'stone_axe', pl: 'Kamienna siekiera', en: 'Stone Axe', tier: 1, action: 'bind', inputIds: ['flint_blade'] },
-    { itemId: 'shelter_structure', pl: 'Schronienie', en: 'Shelter', tier: 1, action: 'bind', inputIds: [] },
-    { itemId: 'shaped_clay', pl: 'Uformowana glina', en: 'Shaped Clay', tier: 2, action: 'rub', inputIds: [] },
-    { itemId: 'ceramic_vessel', pl: 'Naczynie ceramiczne', en: 'Ceramic Vessel', tier: 2, action: 'heat', inputIds: ['shaped_clay'], requiresFire: true },
-    { itemId: 'kiln_furnace', pl: 'Piec hutniczy', en: 'Kiln Furnace', tier: 2, action: 'heat', inputIds: ['ceramic_vessel'], requiresFire: true },
-    { itemId: 'stone_building', pl: 'Kamienna budowla', en: 'Stone Building', tier: 2, action: 'bind', inputIds: [] },
-    { itemId: 'copper_ingot', pl: 'Miedź', en: 'Copper Ingot', tier: 3, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
-    { itemId: 'tin_ingot', pl: 'Cyna', en: 'Tin Ingot', tier: 3, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
-    { itemId: 'bronze_ingot', pl: 'Brąz', en: 'Bronze Ingot', tier: 3, action: 'smelt', inputIds: ['copper_ingot', 'tin_ingot'], requiresKiln: true },
-    { itemId: 'clay_tablet', pl: 'Tabliczka gliniana', en: 'Clay Tablet', tier: 3, action: 'strike', inputIds: ['shaped_clay'] },
-    { itemId: 'leather_scroll', pl: 'Skórzany zwój', en: 'Leather Scroll', tier: 3, action: 'bind', inputIds: ['clay_tablet'] },
-    { itemId: 'iron_bloom', pl: 'Żelazo dymarskie', en: 'Iron Bloom', tier: 4, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
-    { itemId: 'granary_structure', pl: 'Spichlerz', en: 'Granary', tier: 4, action: 'bind', inputIds: ['stone_building'] },
-    { itemId: 'wheeled_cart', pl: 'Wóz kołowy', en: 'Wheeled Cart', tier: 4, action: 'bind', inputIds: [] },
-    { itemId: 'steel_ingot', pl: 'Stal', en: 'Steel Ingot', tier: 5, action: 'smelt', inputIds: ['iron_bloom'], requiresKiln: true },
-    { itemId: 'glass_vessel', pl: 'Szkło', en: 'Glass Vessel', tier: 5, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
-  ];
+  function renderTechTree(el, discoveries, isEn, techCatalog = []) {
+    const discById = new Map();
+    for (const d of discoveries) {
+      if (!discById.has(d.itemId)) discById.set(d.itemId, d);
+    }
 
-  function renderTechTree(el, discoveries, isEn) {
-    const viewToggle = `
+    const merged = [];
+    const seen = new Set();
+    for (const cat of techCatalog) {
+      seen.add(cat.itemId);
+      const disc = discById.get(cat.itemId);
+      merged.push(
+        disc
+          ? { ...cat, ...disc, branch: cat.branch, locked: false }
+          : { ...cat, locked: true },
+      );
+    }
+    for (const d of discoveries) {
+      if (!seen.has(d.itemId)) {
+        seen.add(d.itemId);
+        merged.push({ ...d, branch: 'tools', locked: false });
+      }
+    }
+
+    const discoveredCount = merged.filter((m) => !m.locked).length;
+    const branchPills = BRANCHES.map((b) =>
+      `<button type="button" class="chip-btn ${techBranchFilter === b.id ? 'active' : ''}" data-tbranch="${b.id}">${isEn ? b.en : b.pl}</button>`,
+    ).join('');
+
+    const headerHtml = `
       <div class="codex-header">
         <div class="hud-group">
           <button type="button" class="chip-btn ${codexView === 'tree' ? 'active' : ''}" id="codexTreeBtn">🌳 ${isEn ? 'Tech Tree' : 'Drzewko Technologii'}</button>
           <button type="button" class="chip-btn ${codexView === 'table' ? 'active' : ''}" id="codexTableBtn">📋 ${isEn ? 'Table' : 'Tabela'}</button>
         </div>
-        <span class="badge tier">${discoveries.length} ${isEn ? 'discovered (Tier 1–5)' : 'odkrytych (Epoki T1–T5)'}</span>
+        <span class="badge tier">${discoveredCount} / ${merged.length} ${isEn ? 'unlocked' : 'odkrytych'}</span>
       </div>
+      <div class="tech-branch-bar">${branchPills}</div>
     `;
 
+    const visibleNodes = merged.filter((m) => techBranchFilter === 'all' || m.branch === techBranchFilter);
+
     if (codexView === 'table') {
-      el.innerHTML = `${viewToggle}
+      el.innerHTML = `${headerHtml}
         <table>
-          <thead><tr><th>${isEn ? 'Technology' : 'Technologia'}</th><th>Tier</th><th>${isEn ? 'Year' : 'Rok'}</th><th>${isEn ? 'Discoverer' : 'Odkrywca'}</th><th>Status</th></tr></thead>
+          <thead><tr><th>${isEn ? 'Technology' : 'Technologia'}</th><th>Tier</th><th>${isEn ? 'Ingredients' : 'Składniki'}</th><th>Status</th></tr></thead>
           <tbody>
-            ${discoveries.map((disc) => `
-              <tr>
-                <td><strong>${escapeHtml(disc.itemName)}</strong></td>
-                <td><span class="badge tier">T${disc.tier}</span></td>
-                <td>${disc.firstDiscoveredYear}</td>
-                <td>${escapeHtml(disc.firstDiscovererName)}</td>
-                <td>${disc.isCurrentlyKnown ? `<span class="badge ok">${isEn ? 'Known' : 'Znana'}</span>` : `<span class="badge lost">${isEn ? 'Lost' : 'Utracona'}</span>`}</td>
+            ${visibleNodes.map((n) => `
+              <tr class="${n.locked ? 'muted-row' : ''}">
+                <td><strong>${n.locked ? '🔒 ' : ''}${escapeHtml(n.itemName)}</strong></td>
+                <td><span class="badge tier">T${n.tier}</span></td>
+                <td><small>${escapeHtml((n.inputNames || []).join(' + '))}</small></td>
+                <td>${n.locked
+                  ? `<span class="badge">${isEn ? 'Locked' : 'Zablokowana'}</span>`
+                  : n.isCurrentlyKnown
+                    ? `<span class="badge ok">${isEn ? 'Known' : 'Znana'} (${isEn ? 'Yr' : 'R'}${n.firstDiscoveredYear})</span>`
+                    : `<span class="badge lost">${isEn ? 'Lost' : 'Utracona'}</span>`}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
       `;
     } else {
-      const unique = [];
-      const seen = new Set();
-      for (const d of discoveries) {
-        if (!seen.has(d.itemId)) { seen.add(d.itemId); unique.push(d); }
-      }
-      for (const m of TECH_ROADMAP) {
-        if (!seen.has(m.itemId)) {
-          seen.add(m.itemId);
-          unique.push({
-            itemId: m.itemId,
-            itemName: isEn ? m.en : m.pl,
-            tier: m.tier,
-            action: m.action,
-            inputIds: m.inputIds,
-            inputNames: [],
-            requiresFire: Boolean(m.requiresFire),
-            requiresKiln: Boolean(m.requiresKiln),
-            locked: true,
-          });
-        }
-      }
-      const { edges } = buildTechEdges(unique);
-      const minTier = unique.some((d) => d.tier === 0) ? 0 : 1;
-      const columnsHtml = TIER_META.filter((t) => t.tier >= minTier && t.tier <= 5).map((t) => {
-        const nodes = unique.filter((d) => d.tier === t.tier);
+      const { edges } = buildTechEdges(visibleNodes);
+      const selectedNode = merged.find((m) => m.itemId === selectedTechId) || null;
+      const unlocks = selectedNode
+        ? merged.filter((m) => (m.inputIds || []).includes(selectedNode.itemId)).map((m) => m.itemName)
+        : [];
+      const detailCardHtml = selectedNode ? `
+        <div class="tech-detail-card">
+          <div class="tech-detail-top">
+            <strong>${selectedNode.locked ? '🔒 ' : '✅ '}${escapeHtml(selectedNode.itemName)} (Tier ${selectedNode.tier})</strong>
+            <span>${(ACTION_META[selectedNode.action]?.icon || '⚙️')} ${isEn ? (ACTION_META[selectedNode.action]?.en || selectedNode.action) : (ACTION_META[selectedNode.action]?.pl || selectedNode.action)}${selectedNode.requiresKiln ? ' • 🏺 Piec' : selectedNode.requiresFire ? ' • 🔥 Ogień' : ''}</span>
+          </div>
+          <div class="tech-detail-body">
+            <div><strong>${isEn ? 'Requires' : 'Składniki'}:</strong> ${escapeHtml((selectedNode.inputNames || []).join(' + ') || '—')}</div>
+            ${unlocks.length ? `<div><strong>${isEn ? 'Enables' : 'Odblokowuje'}:</strong> ${escapeHtml(unlocks.join(', '))}</div>` : ''}
+            <div>${selectedNode.locked
+              ? `<em>${isEn ? 'Not yet discovered — villagers must experiment with these materials.' : 'Jeszcze nieodkryte — osadnicy muszą poeksperymentować z tymi materiałami.'}</em>`
+              : `${isEn ? 'Discovered in Year' : 'Odkryto w roku'} ${selectedNode.firstDiscoveredYear} — ${escapeHtml(selectedNode.firstDiscovererName)}`}</div>
+          </div>
+        </div>
+      ` : '';
+
+      const columnsHtml = TIER_META.filter((t) => t.tier >= 1 && t.tier <= 5).map((t) => {
+        const nodes = visibleNodes.filter((d) => d.tier === t.tier);
         return `
           <div class="tech-tier-col">
-            <div class="tech-tier-title">${isEn ? t.en : t.pl}</div>
+            <div class="tech-tier-title">${isEn ? t.en : t.pl} (${nodes.filter((n) => !n.locked).length}/${nodes.length})</div>
             <div class="tech-tier-nodes">
               ${nodes.map((d) => {
                 const act = ACTION_META[d.action] || { icon: '⚙️', pl: d.action || '', en: d.action || '' };
                 const inputsText = (d.inputNames || []).join(' + ');
                 const heatBadge = d.requiresKiln ? ' 🏺' : d.requiresFire ? ' 🔥' : '';
                 const selected = selectedTechId === d.itemId ? 'selected' : '';
+                const isRelated = selectedTechId && ((d.inputIds || []).includes(selectedTechId) || (selectedNode?.inputIds || []).includes(d.itemId));
                 const statusCls = d.locked ? 'locked' : d.isCurrentlyKnown ? 'known' : 'lost';
                 return `
-                  <div class="tech-node ${statusCls} ${selected}" data-tech-id="${escapeHtml(d.itemId)}">
+                  <div class="tech-node ${statusCls} ${selected} ${isRelated ? 'related' : ''}" data-tech-id="${escapeHtml(d.itemId)}">
                     <div class="tech-node-top">
                       <span class="tech-node-name">${d.locked ? '🔒 ' : ''}${escapeHtml(d.itemName)}</span>
                       <span class="tech-node-act" title="${isEn ? act.en : act.pl}">${act.icon}${heatBadge}</span>
@@ -290,7 +313,7 @@
                     ${inputsText ? `<div class="tech-node-inputs">${escapeHtml(inputsText)}</div>` : ''}
                     <div class="tech-node-meta">
                       ${d.locked
-                        ? `<span>${isEn ? 'Undiscovered' : 'Nieodkryta'}</span><span>T${d.tier}</span>`
+                        ? `<span>${isEn ? 'Locked' : 'Zablokowana'}</span><span>T${d.tier}</span>`
                         : `<span>${isEn ? 'Yr' : 'Rok'} ${d.firstDiscoveredYear}</span><span>${escapeHtml(d.firstDiscovererName)}</span>`}
                     </div>
                   </div>
@@ -301,7 +324,7 @@
         `;
       }).join('');
 
-      el.innerHTML = `${viewToggle}
+      el.innerHTML = `${headerHtml}${detailCardHtml}
         <div class="tech-tree-wrap" id="techTreeWrap">
           <svg class="tech-tree-svg"></svg>
           <div class="tech-tree-cols">${columnsHtml}</div>
@@ -314,14 +337,20 @@
         wrap.querySelectorAll('.tech-node').forEach((node) => {
           node.addEventListener('click', () => {
             selectedTechId = selectedTechId === node.dataset.techId ? null : node.dataset.techId;
-            renderTechTree(el, discoveries, isEn);
+            renderTechTree(el, discoveries, isEn, techCatalog);
           });
         });
       }
     }
 
-    document.getElementById('codexTreeBtn')?.addEventListener('click', () => { codexView = 'tree'; renderTechTree(el, discoveries, isEn); });
-    document.getElementById('codexTableBtn')?.addEventListener('click', () => { codexView = 'table'; renderTechTree(el, discoveries, isEn); });
+    el.querySelectorAll('[data-tbranch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        techBranchFilter = btn.dataset.tbranch;
+        renderTechTree(el, discoveries, isEn, techCatalog);
+      });
+    });
+    document.getElementById('codexTreeBtn')?.addEventListener('click', () => { codexView = 'tree'; renderTechTree(el, discoveries, isEn, techCatalog); });
+    document.getElementById('codexTableBtn')?.addEventListener('click', () => { codexView = 'table'; renderTechTree(el, discoveries, isEn, techCatalog); });
   }
 
   function renderMarkdownBookHtml(mdText) {
@@ -402,7 +431,7 @@
     const bodyEl = document.getElementById('bookBody');
     bodyEl.innerHTML = renderSimDataAsBook(gameState, isEn);
     const treeHost = document.getElementById('bookTechTreeHost');
-    if (treeHost) renderTechTree(treeHost, gameState.discoveries, isEn);
+    if (treeHost) renderTechTree(treeHost, gameState.discoveries, isEn, gameState.techCatalog);
 
     const closeModal = () => {
       box.classList.remove('modal-wide');
@@ -428,7 +457,7 @@
       const data = await res.json();
       bodyEl.innerHTML = renderSimDataAsBook(data, isEn);
       const host = document.getElementById('bookTechTreeHost');
-      if (host) renderTechTree(host, data.discoveries, isEn);
+      if (host) renderTechTree(host, data.discoveries, isEn, data.techCatalog);
     });
   }
 

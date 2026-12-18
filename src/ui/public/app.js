@@ -1,9 +1,10 @@
 let gameState = null;
 let activeTab = 'chronicle';
 let leftViewMode = 'camp'; // 'camp' | 'world'
-let mapZoom = 1;
+const camera = { zoom: 1, panX: 0, panY: 0 };
 let selectedSettlementId = 'settlement-0';
 let selectedAgentId = null;
+let selectedObjectId = null;
 let timerId = null;
 
 const langSelect = document.getElementById('langSelect');
@@ -75,8 +76,12 @@ function renderHud() {
   document.getElementById('hudPop').textContent = `👥 ${summary.finalAlivePopulation}`;
 
   const stocks = biome.stocks || {};
-  const food = (stocks.berries || 0) + (stocks.meat || 0) + (stocks.wild_grain || 0);
-  const fuel = (stocks.wood || 0) + (stocks.coal || 0);
+  const foodKeys = [
+    'berries', 'meat', 'wild_grain', 'milk', 'roasted_meat', 'roasted_berries',
+    'smoked_meat', 'dried_berries', 'bread', 'hearty_stew', 'cheese', 'fermented_berries',
+  ];
+  const food = foodKeys.reduce((s, k) => s + (stocks[k] || 0), 0) + (biome.storedFood || 0);
+  const fuel = (stocks.wood || 0) + (stocks.stick || 0) + (stocks.charcoal || 0) + (stocks.coal || 0);
   document.getElementById('hudFood').textContent = `🌾 ${food}`;
   document.getElementById('hudFuel').textContent = `🪵 ${fuel}`;
   document.getElementById('hudGoals').textContent = `🏆 ${epochProgress.completedGoalIds.length}/${epochProgress.totalGoalsCount}`;
@@ -97,9 +102,87 @@ function renderHud() {
   });
 }
 
+function renderObjectInspector(el, objectId) {
+  const b = gameState.biome || {};
+  const stocks = b.stocks || {};
+  const isEn = gameState.locale === 'en';
+  const entries = {
+    wood_pile: {
+      title: isEn ? '🪵 Fallen Timber & Sticks' : '🪵 Sterta Drewna i Patyków',
+      detail: `${isEn ? 'Sticks' : 'Patyki'}: ${stocks.stick || 0} • ${isEn ? 'Timber' : 'Drewno'}: ${stocks.wood || 0} • ${isEn ? 'Vine' : 'Liany'}: ${stocks.vine || 0} • ${isEn ? 'Charcoal' : 'Węgiel drzewny'}: ${stocks.charcoal || 0}`,
+      hint: isEn ? 'Used for fire, shelters, tools and fuel.' : 'Surowiec na opał, narzędzia i schronienia.',
+    },
+    berry_bush: {
+      title: isEn ? '🫐 Wild Bushes & Herbs' : '🫐 Krzewy Jagód i Zioła',
+      detail: `${isEn ? 'Berries' : 'Jagody'}: ${stocks.berries || 0} • ${isEn ? 'Herbs' : 'Zioła'}: ${stocks.herbs || 0} • ${isEn ? 'Meat' : 'Mięso'}: ${stocks.meat || 0} • ${isEn ? 'Hide' : 'Skóry'}: ${stocks.hide || 0}`,
+      hint: isEn ? 'Provides immediate food, leather and medicine.' : 'Źródło jedzenia, ziół leczniczych i skór.',
+    },
+    stone_outcrop: {
+      title: isEn ? '🪨 Stone & Clay Deposit' : '🪨 Głazy, Krzemień i Glina',
+      detail: `${isEn ? 'Sharp Stone' : 'Ostry kamień'}: ${stocks.sharp_stone || 0} • ${isEn ? 'Flint' : 'Krzemień'}: ${stocks.flint || 0} • ${isEn ? 'Clay' : 'Glina'}: ${stocks.clay || 0} • ${isEn ? 'Sand' : 'Piasek'}: ${stocks.quartz_sand || 0}`,
+      hint: isEn ? 'Knapped into flint blades or shaped into pottery.' : 'Łupany na krzemienne ostrza lub lepiony w ceramikę.',
+    },
+    hearth: {
+      title: isEn ? '🔥 Central Hearth' : '🔥 Palenisko / Ognisko',
+      detail: `${isEn ? 'Active fire ticks' : 'Czas żaru'}: ${b.activeFireTicks || 0} • ${isEn ? 'Wood' : 'Drewno'}: ${stocks.wood || 0} • ${isEn ? 'Coal' : 'Węgiel'}: ${stocks.coal || 0}`,
+      hint: isEn ? 'Warms villagers at night and enables cooking & pottery firing.' : 'Ogrzewa osadników w nocy i pozwala gotować oraz wypalać glinę.',
+    },
+    shelters: {
+      title: isEn ? '⛺ Settlement Shelters' : '⛺ Schronienia i Budowle',
+      detail: `${isEn ? 'Huts' : 'Szałasy'}: ${b.shelterCount || 0} • ${isEn ? 'Stone Halls' : 'Kamienne domy'}: ${b.stoneBuildingCount || 0} • ${isEn ? 'Capacity' : 'Miejsca'}: ${(b.shelterCount || 0) * 3}`,
+      hint: isEn ? 'Protects against blizzards, frost and disease.' : 'Chroni przed śnieżycą, mrozem i epidemiami.',
+    },
+    workshop: {
+      title: isEn ? '🔨 Workshop & Camp Store' : '🔨 Warsztat i Magazyn Wyrobów',
+      detail: (b.communalStoreSummary || []).length
+        ? b.communalStoreSummary.slice(0, 8).map((it) => `${it.name} ×${it.count}`).join(' • ')
+        : (isEn ? 'Tools & crafted gear are stored here.' : 'Tutaj trafiają wytworzone narzędzia i wyroby.'),
+      hint: b.hasKiln ? (isEn ? '🏺 Kiln furnace active (high-temp smelting).' : '🏺 Piec hutniczy gotowy do wytopu metali.') : (isEn ? 'Craft benches & communal storage.' : 'Stanowisko rzemieślnicze osady.'),
+    },
+    mine: {
+      title: isEn ? '⛏ Ore Seam & Coal' : '⛏ Złoża Rud i Węgla',
+      detail: `${isEn ? 'Copper ore' : 'Ruda miedzi'}: ${stocks.copper_ore || 0} • ${isEn ? 'Tin' : 'Cyna'}: ${stocks.tin_ore || 0} • ${isEn ? 'Iron' : 'Żelazo'}: ${stocks.iron_ore || 0} • ${isEn ? 'Coal' : 'Węgiel'}: ${stocks.coal || 0}`,
+      hint: isEn ? 'Smelted inside a kiln furnace into bronze, iron and steel.' : 'Przetapiane w piecu hutniczym na brąz, żelazo i stal.',
+    },
+    farm: {
+      title: isEn ? '🌾 Cultivated Soil' : '🌾 Pole Uprawne i Gleba',
+      detail: `${isEn ? 'Soil fertility' : 'Żyzność gleby'}: ${b.soilHealth ?? 100}% • ${isEn ? 'Grain' : 'Ziarno'}: ${stocks.wild_grain || 0} • ${isEn ? 'Flour' : 'Mąka'}: ${stocks.flour || 0}`,
+      hint: isEn ? 'Fertilized by livestock manure and worked with hoes/sickles.' : 'Nawożone przez stado i uprawiane motyką/sierpem.',
+    },
+    livestock: {
+      title: isEn ? '🐐 Domesticated Herd' : '🐐 Udomowione Stado',
+      detail: `${isEn ? 'Animals' : 'Sztuk'}: ${b.livestockCount || 0} • ${isEn ? 'Milk' : 'Mleko'}: ${stocks.milk || 0} • ${isEn ? 'Cheese' : 'Ser'}: ${stocks.cheese || 0}`,
+      hint: isEn ? 'Supplies milk, cheese, hides and manure for fields.' : 'Daje mleko, ser dojrzewający, skóry i nawóz pod uprawy.',
+    },
+    granary: {
+      title: isEn ? '🏚 Village Granary' : '🏚 Spichlerz Osady',
+      detail: `${isEn ? 'Granaries' : 'Spichlerze'}: ${b.granaryCount || 0} • ${isEn ? 'Stored reserves' : 'Zmagazynowane zapasy'}: ${b.storedFood || 0}`,
+      hint: isEn ? 'Preserves surplus food safely for winter.' : 'Chroni nadwyżki żywności przed zepsuciem i zimą.',
+    },
+    archive: {
+      title: isEn ? '📜 Knowledge Archive' : '📜 Archiwum Tabliczek i Zwojów',
+      detail: `${isEn ? 'Recorded recipes' : 'Zapisane receptury'}: ${b.archiveCount || 0}` +
+        ((b.archiveRecords || []).length ? ` (${b.archiveRecords.slice(0, 5).map((r) => r.itemName).join(', ')})` : ''),
+      hint: isEn ? 'Protects technologies from being lost when elders die.' : 'Chroni wiedzę przed utratą po śmierci starszyzny.',
+    },
+  };
+  const info = entries[objectId];
+  if (!info) return false;
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <strong>${info.title}</strong>
+      <span style="color:#e5b853;font-size:0.76rem">${info.hint}</span>
+    </div>
+    <div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">${info.detail}</div>
+  `;
+  return true;
+}
+
 function renderNpcBottomInspector() {
   const el = document.getElementById('ecologyInspector');
   if (!gameState || leftViewMode !== 'camp') return;
+  if (selectedObjectId && renderObjectInspector(el, selectedObjectId)) return;
+
   const isEn = gameState.locale === 'en';
   const pop = gameState.alivePopulation || [];
   const agent = pop.find((a) => a.id === selectedAgentId) || pop[0];
@@ -109,7 +192,7 @@ function renderNpcBottomInspector() {
   const pct = agent.actionTotalTicks > 0
     ? Math.round(((agent.actionTotalTicks - agent.actionTicksRemaining) / agent.actionTotalTicks) * 100)
     : 0;
-  const remMin = (agent.actionTicksRemaining || 0) * 5;
+  const remMin = agent.actionTicksRemaining || 0;
   const taskText = agent.actionLabel
     ? `${agent.actionLabel} (${pct}% • ~${remMin}m)`
     : (isEn ? 'Deciding next task...' : 'Wybiera kolejną czynność...');
@@ -128,12 +211,12 @@ function renderNpcBottomInspector() {
 function renderMap(timeMs = performance.now()) {
   const canvas = document.getElementById('worldMap');
   if (leftViewMode === 'camp') {
-    window.PrimordialCampRenderer.renderCampView(canvas, gameState, selectedAgentId, timeMs);
+    window.PrimordialCampRenderer.renderCampView(canvas, gameState, selectedAgentId, selectedObjectId, timeMs, camera);
   } else {
     window.PrimordialMapRenderer.renderWorldMap2D(
       canvas,
       gameState,
-      mapZoom,
+      camera,
       selectedSettlementId,
       timeMs,
     );
@@ -191,7 +274,7 @@ function renderTab() {
 
   if (activeTab === 'codex') {
     if (window.PrimordialChronicle) {
-      window.PrimordialChronicle.renderTechTree(el, gameState.discoveries, isEn);
+      window.PrimordialChronicle.renderTechTree(el, gameState.discoveries, isEn, gameState.techCatalog);
       return;
     }
     el.innerHTML = `
@@ -257,7 +340,7 @@ function renderAll() {
   window.PrimordialTutorial?.renderTutorialBanner(gameState);
 }
 
-window.selectNpc = (id) => { selectedAgentId = id; renderMap(); renderNpcBottomInspector(); renderTab(); };
+window.selectNpc = (id) => { selectedAgentId = id; selectedObjectId = null; renderMap(); renderNpcBottomInspector(); renderTab(); };
 window.resolveDilemma = (instanceId, choiceId) => apiPost('/api/game/dilemma', { instanceId, choiceId });
 window.applyPreset = (preset) => apiPost('/api/game/directives', { settlementId: selectedSettlementId, preset });
 window.assignRole = (settlementId, agentId, role) => apiPost('/api/game/role', { settlementId, agentId, role });
@@ -281,59 +364,163 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   });
 });
 
-document.getElementById('zoomInBtn').addEventListener('click', () => { mapZoom = Math.min(2.5, mapZoom + 0.25); renderMap(); });
-document.getElementById('zoomOutBtn').addEventListener('click', () => { mapZoom = Math.max(0.75, mapZoom - 0.25); renderMap(); });
-document.getElementById('zoomResetBtn').addEventListener('click', () => { mapZoom = 1; renderMap(); });
+function setZoom(nextZoom) {
+  camera.zoom = Math.max(0.75, Math.min(3.5, nextZoom));
+  document.getElementById('zoomResetBtn').textContent = `${Math.round(camera.zoom * 100)}%`;
+  renderMap();
+}
+document.getElementById('zoomInBtn').addEventListener('click', () => setZoom(camera.zoom + 0.25));
+document.getElementById('zoomOutBtn').addEventListener('click', () => setZoom(camera.zoom - 0.25));
+document.getElementById('zoomResetBtn').addEventListener('click', () => {
+  camera.panX = 0;
+  camera.panY = 0;
+  setZoom(1);
+});
 
-document.getElementById('worldMap').addEventListener('click', (e) => {
+const worldCanvas = document.getElementById('worldMap');
+function screenToCanvasCoords(clientX, clientY) {
+  const rect = worldCanvas.getBoundingClientRect();
+  const canvasX = ((clientX - rect.left) / rect.width) * worldCanvas.width;
+  const canvasY = ((clientY - rect.top) / rect.height) * worldCanvas.height;
+  const worldX = (canvasX - worldCanvas.width / 2 - camera.panX) / camera.zoom + worldCanvas.width / 2;
+  const worldY = (canvasY - worldCanvas.height / 2 - camera.panY) / camera.zoom + worldCanvas.height / 2;
+  return { worldX, worldY };
+}
+
+function handleCanvasTap(clientX, clientY) {
   if (!gameState) return;
-  const canvas = document.getElementById('worldMap');
-  const rect = canvas.getBoundingClientRect();
+  const { worldX, worldY } = screenToCanvasCoords(clientX, clientY);
   if (leftViewMode === 'camp') {
-    const cx = ((e.clientX - rect.left) / rect.width) * 100;
-    const cy = ((e.clientY - rect.top) / rect.height) * 100;
-    let closest = null;
-    let bestD = 12;
+    const cx = (worldX / worldCanvas.width) * 100;
+    const cy = (worldY / worldCanvas.height) * 100;
+    let closestNpc = null;
+    let bestD = 9;
     for (const a of gameState.alivePopulation || []) {
       const d = Math.hypot((a.campX ?? 50) - cx, (a.campY ?? 50) - cy);
-      if (d < bestD) { bestD = d; closest = a; }
+      if (d < bestD) { bestD = d; closestNpc = a; }
     }
-    if (closest) {
-      selectedAgentId = closest.id;
+    if (closestNpc) {
+      selectedAgentId = closestNpc.id;
+      selectedObjectId = null;
       renderMap();
       renderNpcBottomInspector();
       if (activeTab === 'clan') renderTab();
+      return;
+    }
+    const objs = window.PrimordialCampRenderer.getInteractiveObjects?.() || [];
+    let closestObj = null;
+    let bestObjD = 12;
+    for (const obj of objs) {
+      const d = Math.hypot(obj.x - cx, obj.y - cy);
+      if (d <= (obj.r || 8) && d < bestObjD) { bestObjD = d; closestObj = obj; }
+    }
+    if (closestObj) {
+      selectedObjectId = closestObj.id;
+      renderMap();
+      renderNpcBottomInspector();
     }
     return;
   }
 
   if (!gameState.map) return;
-  const baseCell = Math.min(canvas.width / gameState.map.width, canvas.height / gameState.map.height) * mapZoom;
-  const x = Math.floor((e.clientX - rect.left) / baseCell);
-  const y = Math.floor((e.clientY - rect.top) / baseCell);
+  const baseCell = Math.min(worldCanvas.width / gameState.map.width, worldCanvas.height / gameState.map.height);
+  const x = Math.floor(worldX / baseCell);
+  const y = Math.floor(worldY / baseCell);
   const tile = gameState.map.tiles.find((t) => t.x === x && t.y === y);
   if (!tile) return;
   const settlement = gameState.settlements.find((s) => s.x === x && s.y === y);
   if (settlement) selectedSettlementId = settlement.id;
   const biomeName = gameState.dictionary.biomes[tile.biome] || tile.biome;
+  const relList = settlement
+    ? Object.entries(settlement.relations || {})
+        .map(([id, val]) => `${gameState.settlements.find((o) => o.id === id)?.name || id}: ${val > 0 ? '+' : ''}${val}`)
+        .join(', ')
+    : '';
   document.getElementById('ecologyInspector').innerHTML =
-    `<strong>(${tile.x}, ${tile.y}) ${biomeName}</strong> • Fertility: ${tile.fertility} • Wood: ${tile.woodDensity} • Ore: ${tile.oreRichness}` +
-    (settlement ? ` | <strong style="color:#e5b853">${settlement.name}</strong>` : '');
+    `<strong>(${tile.x}, ${tile.y}) ${biomeName}</strong> • ${gameState.locale === 'en' ? 'Fertility' : 'Żyzność'}: ${tile.fertility} • ${gameState.locale === 'en' ? 'Wood' : 'Drewno'}: ${tile.woodDensity} • ${gameState.locale === 'en' ? 'Ore' : 'Ruda'}: ${tile.oreRichness}` +
+    (settlement ? `<br/><strong style="color:#e5b853">${settlement.name} (T${settlement.highestTierReached})</strong> • 🐐 ${settlement.livestockCount || 0} • 🌾 ${Math.round((settlement.soilHealth ?? 1) * 100)}%` + (relList ? ` • 🤝 ${relList}` : '') : '');
   renderMap();
   if (activeTab === 'directives') renderTab();
+}
+
+let dragState = null;
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+
+worldCanvas.addEventListener('mousedown', (e) => {
+  dragState = { x: e.clientX, y: e.clientY, panX: camera.panX, panY: camera.panY, moved: false };
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragState) return;
+  const dx = e.clientX - dragState.x;
+  const dy = e.clientY - dragState.y;
+  if (Math.hypot(dx, dy) > 5) dragState.moved = true;
+  if (dragState.moved) {
+    const rect = worldCanvas.getBoundingClientRect();
+    camera.panX = dragState.panX + dx * (worldCanvas.width / rect.width);
+    camera.panY = dragState.panY + dy * (worldCanvas.height / rect.height);
+    renderMap();
+  }
+});
+window.addEventListener('mouseup', (e) => {
+  if (!dragState) return;
+  const wasClick = !dragState.moved;
+  dragState = null;
+  if (wasClick && e.target === worldCanvas) handleCanvasTap(e.clientX, e.clientY);
+});
+
+worldCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  setZoom(camera.zoom + (e.deltaY < 0 ? 0.15 : -0.15));
+}, { passive: false });
+
+worldCanvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    dragState = { x: t.clientX, y: t.clientY, panX: camera.panX, panY: camera.panY, moved: false };
+  } else if (e.touches.length === 2) {
+    dragState = null;
+    pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    pinchStartZoom = camera.zoom;
+  }
+}, { passive: true });
+worldCanvas.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1 && dragState) {
+    const t = e.touches[0];
+    const dx = t.clientX - dragState.x;
+    const dy = t.clientY - dragState.y;
+    if (Math.hypot(dx, dy) > 6) dragState.moved = true;
+    if (dragState.moved) {
+      e.preventDefault();
+      const rect = worldCanvas.getBoundingClientRect();
+      camera.panX = dragState.panX + dx * (worldCanvas.width / rect.width);
+      camera.panY = dragState.panY + dy * (worldCanvas.height / rect.height);
+      renderMap();
+    }
+  } else if (e.touches.length === 2 && pinchStartDist > 0) {
+    e.preventDefault();
+    const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    setZoom(pinchStartZoom * (dist / pinchStartDist));
+  }
+}, { passive: false });
+worldCanvas.addEventListener('touchend', (e) => {
+  if (dragState && !dragState.moved && e.changedTouches.length === 1) {
+    const t = e.changedTouches[0];
+    handleCanvasTap(t.clientX, t.clientY);
+  }
+  if (e.touches.length === 0) { dragState = null; pinchStartDist = 0; }
 });
 
 const mapTooltip = document.getElementById('mapTooltip');
-document.getElementById('worldMap').addEventListener('mousemove', (e) => {
-  if (!gameState || leftViewMode === 'camp' || !gameState.map) {
+worldCanvas.addEventListener('mousemove', (e) => {
+  if (!gameState || leftViewMode === 'camp' || !gameState.map || dragState?.moved) {
     mapTooltip.classList.add('hidden');
     return;
   }
-  const canvas = document.getElementById('worldMap');
-  const rect = canvas.getBoundingClientRect();
-  const baseCell = Math.min(canvas.width / gameState.map.width, canvas.height / gameState.map.height) * mapZoom;
-  const x = Math.floor((e.clientX - rect.left) / baseCell);
-  const y = Math.floor((e.clientY - rect.top) / baseCell);
+  const { worldX, worldY } = screenToCanvasCoords(e.clientX, e.clientY);
+  const baseCell = Math.min(worldCanvas.width / gameState.map.width, worldCanvas.height / gameState.map.height);
+  const x = Math.floor(worldX / baseCell);
+  const y = Math.floor(worldY / baseCell);
   const tile = gameState.map.tiles.find((t) => t.x === x && t.y === y);
   if (!tile) {
     mapTooltip.classList.add('hidden');
@@ -347,7 +534,7 @@ document.getElementById('worldMap').addEventListener('mousemove', (e) => {
   mapTooltip.style.top = `${e.offsetY + 12}px`;
   mapTooltip.classList.remove('hidden');
 });
-document.getElementById('worldMap').addEventListener('mouseleave', () => {
+worldCanvas.addEventListener('mouseleave', () => {
   mapTooltip.classList.add('hidden');
 });
 

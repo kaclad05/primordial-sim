@@ -108,9 +108,11 @@
     }
   }
 
-  function renderWorldMap2D(canvas, gameState, zoom, selectedSettlementId, timeMs) {
+  function renderWorldMap2D(canvas, gameState, zoomOrCam, selectedSettlementId, timeMs) {
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
     if (!gameState?.map) {
       ctx.fillStyle = '#c9b28a';
       ctx.font = '15px Georgia, serif';
@@ -122,8 +124,18 @@
       return;
     }
 
+    const cam =
+      typeof zoomOrCam === 'number'
+        ? { zoom: zoomOrCam, panX: 0, panY: 0 }
+        : zoomOrCam || { zoom: 1, panX: 0, panY: 0 };
+
     const { width, height, tiles } = gameState.map;
-    const cell = Math.min(canvas.width / width, canvas.height / height) * zoom;
+    const cell = Math.min(W / width, H / height);
+
+    ctx.save();
+    ctx.translate(W / 2 + cam.panX, H / 2 + cam.panY);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-W / 2, -H / 2);
 
     for (const tile of tiles) {
       const palette = BIOME_PALETTE[tile.biome] || ['#333', '#444'];
@@ -155,13 +167,13 @@
     const phase = gameState.summary?.dayPhase || 'day';
     if (phase === 'dawn') {
       ctx.fillStyle = 'rgba(255, 196, 107, 0.10)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, W, H);
     } else if (phase === 'dusk') {
       ctx.fillStyle = 'rgba(217, 119, 6, 0.16)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, W, H);
     } else if (phase === 'night') {
       ctx.fillStyle = 'rgba(8, 12, 30, 0.46)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, W, H);
       const hasFire = (gameState.biome?.activeFireTicks ?? 0) > 0;
       for (const s of gameState.settlements) {
         if (s.isAbandoned) continue;
@@ -190,6 +202,8 @@
         cell,
       );
     }
+
+    ctx.restore();
   }
 
   global.PrimordialMapRenderer = { renderWorldMap2D };

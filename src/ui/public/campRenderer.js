@@ -23,6 +23,8 @@
   const SKIN_TONES = ['#f5cba7', '#ecc098', '#dfa878', '#c68856'];
   const HAIR_COLORS = ['#2c1b10', '#4a2c18', '#7c4722', '#1f1f24', '#9a5b25'];
 
+  let lastHitObjects = [];
+
   function hashStr(s) {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) {
@@ -34,122 +36,233 @@
 
   function getLightingOverlay(minuteOfDay) {
     const m = ((minuteOfDay ?? 720) % 1440 + 1440) % 1440;
-    if (m >= 300 && m < 450) return 'rgba(255, 185, 100, 0.14)'; // Dawn
-    if (m >= 450 && m < 1080) return null; // Day
-    if (m >= 1080 && m < 1230) return 'rgba(217, 110, 20, 0.20)'; // Dusk
-    return 'rgba(10, 14, 36, 0.50)'; // Night
+    if (m >= 300 && m < 450) return 'rgba(255, 185, 100, 0.14)';
+    if (m >= 450 && m < 1080) return null;
+    if (m >= 1080 && m < 1230) return 'rgba(217, 110, 20, 0.20)';
+    return 'rgba(10, 14, 36, 0.50)';
   }
 
   function drawDirtPath(ctx, x1, y1, x2, y2, width) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(118, 92, 62, 0.38)';
+    ctx.strokeStyle = 'rgba(118, 92, 62, 0.36)';
     ctx.lineWidth = width;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x1, y1);
-    ctx.quadraticCurveTo((x1 + x2) / 2 + 10, (y1 + y2) / 2 - 8, x2, y2);
+    ctx.quadraticCurveTo((x1 + x2) / 2 + 8, (y1 + y2) / 2 - 6, x2, y2);
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawZoneBase(ctx, x, y, w, h, fill, label) {
+  function drawSelectionRing(ctx, x, y, r, selected) {
+    if (!selected) return;
     ctx.save();
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = 'rgba(200, 155, 60, 0.32)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ffd56b';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 12);
-    ctx.fill();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(243, 231, 207, 0.85)';
-    ctx.font = 'bold 11px Georgia, serif';
-    ctx.fillText(label, x + 10, y + 17);
     ctx.restore();
   }
 
-  function drawHut(ctx, x, y, scale, isStone) {
+  function drawObjectLabel(ctx, x, y, text) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.font = 'bold 9.5px sans-serif';
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(20, 15, 10, 0.70)';
     ctx.beginPath();
-    ctx.ellipse(3, 12, 18, 7, 0, 0, Math.PI * 2);
+    ctx.roundRect(x - tw / 2 - 4, y, tw + 8, 13, 3);
     ctx.fill();
-
-    if (isStone) {
-      ctx.fillStyle = '#78716c';
-      ctx.strokeStyle = '#292524';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(-15, -8, 30, 20, 3);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#a8a29e';
-      ctx.beginPath();
-      ctx.moveTo(-18, -8);
-      ctx.lineTo(0, -21);
-      ctx.lineTo(18, -8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // Conical hide/thatch tent
-      ctx.fillStyle = '#8b5e34';
-      ctx.strokeStyle = '#2a1b0e';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-17, 10);
-      ctx.quadraticCurveTo(0, -24, 17, 10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Ridge poles
-      ctx.strokeStyle = '#4a3018';
-      ctx.beginPath();
-      ctx.moveTo(-3, -15);
-      ctx.lineTo(4, -20);
-      ctx.moveTo(3, -15);
-      ctx.lineTo(-4, -20);
-      ctx.stroke();
-    }
-    // Doorway
-    ctx.fillStyle = '#1c120a';
-    ctx.beginPath();
-    ctx.arc(0, 10, 5, Math.PI, 0);
-    ctx.fill();
+    ctx.fillStyle = '#f3e7cf';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, y + 9.5);
     ctx.restore();
   }
 
-  function drawTree(ctx, x, y, season, scale) {
+  function drawWildTree(ctx, x, y, season, scale, timeMs, phase) {
+    const sway = Math.sin(timeMs / 900 + phase) * 1.4;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
-    ctx.ellipse(3, 12, 12, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(3, 12, 13, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Trunk
     ctx.fillStyle = '#5c3d24';
     ctx.fillRect(-3, 2, 6, 11);
-    // Canopy
     const c1 = season === 'winter' ? '#365548' : season === 'autumn' ? '#9a5b1e' : '#1f5a32';
     const c2 = season === 'winter' ? '#cfd8dc' : season === 'autumn' ? '#c27a28' : '#2e7d45';
     ctx.fillStyle = c1;
     ctx.strokeStyle = '#122618';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(0, -5, 13, 0, Math.PI * 2);
+    ctx.arc(sway * 0.4, -5, 13, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = c2;
     ctx.beginPath();
-    ctx.arc(-3, -8, 8, 0, Math.PI * 2);
+    ctx.arc(-3 + sway * 0.6, -8, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  function drawHearth(ctx, hx, hy, hasFire, timeMs, label) {
+  function drawBerryBushes(ctx, x, y, season, berryCount, herbCount, selected) {
+    drawSelectionRing(ctx, x, y, 22, selected);
+    const spots = [[-9, 3], [8, 4], [0, -5]];
+    for (const [ox, oy] of spots) {
+      ctx.fillStyle = season === 'winter' ? '#475569' : '#22543d';
+      ctx.strokeStyle = '#102a1d';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x + ox, y + oy, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (berryCount > 0 && season !== 'winter') {
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.arc(x + ox - 3, y + oy - 2, 1.7, 0, Math.PI * 2);
+        ctx.arc(x + ox + 3, y + oy + 1, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (herbCount > 0) {
+        ctx.fillStyle = '#86efac';
+        ctx.beginPath();
+        ctx.arc(x + ox + 1, y + oy - 3, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    drawObjectLabel(ctx, x, y + 14, `🫐 ${berryCount}`);
+  }
+
+  function drawWoodPile(ctx, x, y, stickCount, woodCount, selected) {
+    drawSelectionRing(ctx, x, y, 22, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Stacked logs/sticks
+    const logs = Math.min(6, Math.max(2, Math.ceil((stickCount + woodCount) / 8)));
+    for (let i = 0; i < logs; i++) {
+      const lx = -10 + (i % 3) * 7;
+      const ly = 3 - Math.floor(i / 3) * 5;
+      ctx.fillStyle = i % 2 === 0 ? '#78350f' : '#92400e';
+      ctx.strokeStyle = '#291507';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(lx, ly, 12, 4.5, 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 13, `🪵 ${stickCount + woodCount}`);
+  }
+
+  function drawStoneOutcrop(ctx, x, y, stoneCount, flintCount, clayCount, selected) {
+    drawSelectionRing(ctx, x, y, 22, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    const rocks = [[-7, 3, 8, '#78716c'], [7, 4, 7, '#57534e'], [0, -4, 6.5, '#44403c']];
+    for (const [rx, ry, rr, col] of rocks) {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (clayCount > 0) {
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.ellipse(-8, -5, 5, 3, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 14, `🪨 ${stoneCount + flintCount}`);
+  }
+
+  function drawOreMine(ctx, x, y, oreTotal, coalCount, selected, label) {
+    drawSelectionRing(ctx, x, y, 25, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#44403c';
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-16, 10);
+    ctx.lineTo(-10, -10);
+    ctx.lineTo(4, -14);
+    ctx.lineTo(16, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Copper/Iron/Coal sparkles
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(-6, -4, 4, 4);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(3, -1, 4, 4);
+    if (coalCount > 0) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-1, 4, 5, 4);
+    }
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 14, `${label} (${oreTotal})`);
+  }
+
+  function drawHut(ctx, x, y, isStone, selected) {
+    drawSelectionRing(ctx, x, y, 21, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(2, 11, 17, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (isStone) {
+      ctx.fillStyle = '#78716c';
+      ctx.strokeStyle = '#292524';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-14, -7, 28, 18, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#a8a29e';
+      ctx.beginPath();
+      ctx.moveTo(-17, -7);
+      ctx.lineTo(0, -19);
+      ctx.lineTo(17, -7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#8b5e34';
+      ctx.strokeStyle = '#2a1b0e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-16, 9);
+      ctx.quadraticCurveTo(0, -22, 16, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#4a3018';
+      ctx.beginPath();
+      ctx.moveTo(-3, -13);
+      ctx.lineTo(4, -18);
+      ctx.moveTo(3, -13);
+      ctx.lineTo(-4, -18);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#1c120a';
+    ctx.beginPath();
+    ctx.arc(0, 9, 4.5, Math.PI, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHearth(ctx, hx, hy, hasFire, hasStoneHearth, timeMs, label, selected) {
+    drawSelectionRing(ctx, hx, hy, 22, selected);
     if (hasFire) {
       const flicker = 42 + Math.sin(timeMs / 160) * 6;
       const grad = ctx.createRadialGradient(hx, hy, 4, hx, hy, flicker * 2.4);
@@ -162,24 +275,22 @@
       ctx.fill();
     }
 
-    // Ring of stones
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const sx = hx + Math.cos(ang) * 14;
-      const sy = hy + Math.sin(ang) * 12;
-      ctx.fillStyle = i % 2 === 0 ? '#78716c' : '#57534e';
-      ctx.strokeStyle = '#1c1917';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    if (hasStoneHearth) {
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        ctx.fillStyle = i % 2 === 0 ? '#78716c' : '#57534e';
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(hx + Math.cos(ang) * 14, hy + Math.sin(ang) * 12, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
-    // Logs & embers
     ctx.fillStyle = hasFire ? '#451a03' : '#292524';
     ctx.beginPath();
-    ctx.arc(hx, hy, 10, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
     if (hasFire) {
@@ -194,13 +305,143 @@
       ctx.moveTo(hx - 4, hy + 4);
       ctx.quadraticCurveTo(hx - sway * 0.7, hy - 11, hx + 4, hy + 4);
       ctx.fill();
+      // Rising sparks
+      for (let i = 0; i < 3; i++) {
+        const p = ((timeMs / 700 + i * 0.33) % 1);
+        ctx.fillStyle = `rgba(253, 224, 71, ${1 - p})`;
+        ctx.beginPath();
+        ctx.arc(hx + Math.sin(timeMs / 250 + i * 2) * 5, hy - 10 - p * 22, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    drawObjectLabel(ctx, hx, hy + 16, label);
+  }
 
-    ctx.fillStyle = '#f3e7cf';
-    ctx.font = 'bold 11px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, hx, hy + 26);
-    ctx.textAlign = 'left';
+  function drawWorkshopBench(ctx, x, y, storeCount, hasKiln, selected, label) {
+    drawSelectionRing(ctx, x, y, 25, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#78512d';
+    ctx.strokeStyle = '#1f140a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-16, -6, 32, 13, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Crate
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-13, -12, 9, 8);
+    ctx.strokeRect(-13, -12, 9, 8);
+    if (hasKiln) {
+      ctx.fillStyle = '#9a3412';
+      ctx.beginPath();
+      ctx.arc(20, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(20, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 12, `${label} (${storeCount})`);
+  }
+
+  function drawFarmPlot(ctx, x, y, soilPct, grainCount, selected, label) {
+    drawSelectionRing(ctx, x, y, 24, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#4a3520';
+    ctx.strokeStyle = '#291c0e';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(-18, -11, 36, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+    for (let r = -6; r <= 6; r += 6) {
+      ctx.strokeStyle = '#78512d';
+      ctx.beginPath();
+      ctx.moveTo(-14, r);
+      ctx.lineTo(14, r);
+      ctx.stroke();
+      if (grainCount > 0) {
+        ctx.fillStyle = '#eab308';
+        for (let c = -10; c <= 10; c += 7) {
+          ctx.fillRect(c, r - 3, 2, 4);
+        }
+      }
+    }
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 15, `${label} ${soilPct}%`);
+  }
+
+  function drawLivestockPen(ctx, x, y, count, timeMs, selected, label) {
+    drawSelectionRing(ctx, x, y, 24, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = '#854d0e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-18, -12, 36, 24);
+    const animals = Math.min(4, count);
+    for (let i = 0; i < animals; i++) {
+      const ax = -9 + (i % 2) * 16 + Math.sin(timeMs / 900 + i * 2) * 2;
+      const ay = -4 + Math.floor(i / 2) * 10;
+      ctx.fillStyle = '#f5f5f4';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(ax, ay, 4.5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#44403c';
+      ctx.beginPath();
+      ctx.arc(ax + 4, ay - 1, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 16, `${label} (${count})`);
+  }
+
+  function drawGranary(ctx, x, y, granaryCount, storedFood, selected, label) {
+    drawSelectionRing(ctx, x, y, 22, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#a16207';
+    ctx.strokeStyle = '#291507';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-13, -6, 26, 17, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.moveTo(-16, -6);
+    ctx.lineTo(0, -17);
+    ctx.lineTo(16, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 15, `${label} ×${granaryCount} (${storedFood})`);
+  }
+
+  function drawArchiveShrine(ctx, x, y, count, selected, label) {
+    drawSelectionRing(ctx, x, y, 20, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(-11, -9, 22, 18, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(-7, -5, 6, 8);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(2, -5, 6, 8);
+    ctx.restore();
+    drawObjectLabel(ctx, x, y + 14, `${label} (${count})`);
   }
 
   function drawHeldTool(ctx, action, isWorking, timeMs) {
@@ -213,14 +454,12 @@
     ctx.strokeStyle = '#18130e';
 
     if (action === 'hunt') {
-      // Bow
       ctx.strokeStyle = '#a16207';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(-2, 0, 8, -Math.PI * 0.45, Math.PI * 0.45);
       ctx.stroke();
     } else if (action === 'mine' || action === 'forage' || action === 'craft_known') {
-      // Haft + stone head
       ctx.fillStyle = '#78350f';
       ctx.fillRect(-1.5, -8, 3, 14);
       ctx.fillStyle = '#9ca3af';
@@ -261,7 +500,6 @@
     ctx.save();
     ctx.translate(px, py);
 
-    // Selection brackets (RimWorld style)
     if (isSelected) {
       const r = 19;
       ctx.strokeStyle = '#ffd56b';
@@ -275,7 +513,6 @@
       ctx.stroke();
     }
 
-    // Progress ring
     if (a.actionTotalTicks > 0) {
       const doneRatio = Math.max(0, Math.min(1, 1 - (a.actionTicksRemaining / a.actionTotalTicks)));
       ctx.strokeStyle = '#4ade80';
@@ -285,7 +522,6 @@
       ctx.stroke();
     }
 
-    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.beginPath();
     ctx.ellipse(0, 11 * pawnScale, 9.5 * pawnScale, 4.2 * pawnScale, 0, 0, Math.PI * 2);
@@ -295,7 +531,6 @@
     ctx.translate(0, -bob);
     ctx.scale(pawnScale, pawnScale);
 
-    // RimWorld Pawn Body (rounded capsule torso)
     ctx.fillStyle = a.isSick ? '#b91c1c' : tunic;
     ctx.strokeStyle = '#18130e';
     ctx.lineWidth = 1.8;
@@ -304,14 +539,11 @@
     ctx.fill();
     ctx.stroke();
 
-    // Belt / tunic strap detail
     ctx.fillStyle = 'rgba(24, 19, 14, 0.35)';
     ctx.fillRect(-6.5, 6.5, 13, 2);
 
-    // Held tool
     drawHeldTool(ctx, a.currentAction, !isMoving, timeMs + h);
 
-    // RimWorld Pawn Head
     ctx.fillStyle = skin;
     ctx.strokeStyle = '#18130e';
     ctx.lineWidth = 1.8;
@@ -320,7 +552,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Hair / Hood
     ctx.fillStyle = hairBase;
     ctx.beginPath();
     if (a.gender === 'female') {
@@ -336,7 +567,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Role hat / circlet accent
     if (a.role === 'elder') {
       ctx.strokeStyle = '#fbbf24';
       ctx.lineWidth = 1.5;
@@ -346,7 +576,6 @@
       ctx.stroke();
     }
 
-    // Eyes (blinking / sleeping / alert)
     const blink = (Math.floor(timeMs / 250 + h) % 23) === 0;
     ctx.fillStyle = '#18130e';
     if (isSleeping || blink) {
@@ -362,24 +591,19 @@
       ctx.arc(2.8 + lookX, -6, 1.25, 0, Math.PI * 2);
       ctx.fill();
     }
-
     ctx.restore();
 
-    // Action icon / warning badge above head
-    const icon = ACTION_ICONS[a.currentAction] || '';
-    if (icon) {
+    const moodIcon =
+      a.isSick ? '🤒' :
+      (a.hunger ?? 0) >= 70 ? '🍖' :
+      (a.warmth ?? 100) <= 30 ? '🥶' :
+      ACTION_ICONS[a.currentAction] || '';
+    if (moodIcon) {
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(icon, 0, -21);
-    }
-    if ((a.hunger ?? 0) >= 75 || (a.warmth ?? 100) <= 25) {
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(11, -15, 4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillText(moodIcon, 0, -21);
     }
 
-    // Nameplate pill
     ctx.font = 'bold 10px sans-serif';
     const tw = ctx.measureText(a.name).width;
     ctx.fillStyle = isSelected ? 'rgba(200, 155, 60, 0.92)' : 'rgba(20, 15, 10, 0.78)';
@@ -390,7 +614,6 @@
     ctx.textAlign = 'center';
     ctx.fillText(a.name, 0, 24);
     ctx.textAlign = 'left';
-
     ctx.restore();
   }
 
@@ -422,13 +645,14 @@
     ctx.restore();
   }
 
-  function renderCampView(canvas, gameState, selectedAgentId, timeMs) {
+  function renderCampView(canvas, gameState, selectedAgentId, selectedObjectId, timeMs, camera) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     if (!gameState) return;
 
+    const cam = camera || { zoom: 1, panX: 0, panY: 0 };
     const isEn = gameState.locale === 'en';
     const season = gameState.summary?.season || 'spring';
     const weather = gameState.summary?.weather || 'clear';
@@ -436,8 +660,13 @@
     ctx.fillStyle = bgGround;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle terrain tufts/pebbles
-    for (let i = 0; i < 36; i++) {
+    ctx.save();
+    ctx.translate(W / 2 + cam.panX, H / 2 + cam.panY);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-W / 2, -H / 2);
+
+    // Natural clearing ground grass & wildflowers
+    for (let i = 0; i < 42; i++) {
       const gx = ((i * 173 + 41) % 94 + 3) * (W / 100);
       const gy = ((i * 257 + 19) % 92 + 4) * (H / 100);
       ctx.fillStyle = season === 'winter' ? 'rgba(255,255,255,0.08)' : 'rgba(20, 35, 18, 0.28)';
@@ -446,86 +675,122 @@
       ctx.fill();
     }
 
-    // Footpaths radiating from central hearth
-    const hx = W * 0.50;
-    const hy = H * 0.48;
-    drawDirtPath(ctx, hx, hy, W * 0.22, H * 0.25, 14);
-    drawDirtPath(ctx, hx, hy, W * 0.44, H * 0.66, 12);
-    drawDirtPath(ctx, hx, hy, W * 0.80, H * 0.26, 11);
-    drawDirtPath(ctx, hx, hy, W * 0.80, H * 0.76, 10);
+    const b = gameState.biome || {};
+    const stocks = b.stocks || {};
+    const discIds = new Set((gameState.discoveries || []).map((d) => d.itemId));
+    const hasFire = (b.activeFireTicks ?? 0) > 0;
+    const fireDiscovered = hasFire || discIds.has('fire') || discIds.has('stone_hearth');
+    const hasStoneHearth = discIds.has('stone_hearth');
+    const shelters = Math.min(5, b.shelterCount ?? 0);
+    const stones = Math.min(3, b.stoneBuildingCount ?? 0);
+    const storeCount = (b.communalStoreSummary || []).reduce((s, it) => s + it.count, 0);
+    const hasWorkshop = storeCount > 0 || b.hasKiln || (gameState.discoveries || []).length >= 3;
+    const oreTotal = (stocks.copper_ore || 0) + (stocks.tin_ore || 0) + (stocks.iron_ore || 0);
+    const hasMine = oreTotal > 0 || (stocks.coal || 0) > 0 || discIds.has('stone_pickaxe') || discIds.has('bronze_pickaxe') || discIds.has('iron_pickaxe');
+    const hasFarm = (stocks.wild_grain || 0) > 0 || discIds.has('wooden_hoe') || discIds.has('flour') || discIds.has('stone_quern');
 
-    // Zones
-    drawZoneBase(ctx, W * 0.06, H * 0.09, W * 0.29, H * 0.29, 'rgba(92, 68, 44, 0.55)', isEn ? '⛺ Shelters' : '⛺ Schronienia');
-    drawZoneBase(ctx, W * 0.32, H * 0.56, W * 0.29, H * 0.28, 'rgba(78, 66, 54, 0.58)', isEn ? '🔨 Workshop' : '🔨 Warsztat');
-    drawZoneBase(ctx, W * 0.67, H * 0.08, W * 0.28, H * 0.36, 'rgba(22, 62, 39, 0.64)', isEn ? '🌲 Forest & Wilds' : '🌲 Las i Łowisko');
-    drawZoneBase(ctx, W * 0.67, H * 0.62, W * 0.28, H * 0.30, 'rgba(74, 70, 66, 0.68)', isEn ? '⛏ Quarry & Hills' : '⛏ Kopalnia');
+    const hitObjects = [];
 
-    // Huts & Stone Buildings
-    const shelters = Math.min(4, Math.max(1, gameState.biome?.shelterCount ?? 1));
-    const stones = Math.min(2, gameState.biome?.stoneBuildingCount ?? 0);
-    for (let i = 0; i < shelters; i++) {
-      drawHut(ctx, W * (0.12 + (i % 2) * 0.12), H * (0.21 + Math.floor(i / 2) * 0.11), 0.9, i < stones);
+    // Footpaths only appear to built structures
+    if (fireDiscovered) {
+      if (shelters > 0) drawDirtPath(ctx, W * 0.50, H * 0.48, W * 0.22, H * 0.25, 12);
+      if (hasWorkshop) drawDirtPath(ctx, W * 0.50, H * 0.48, W * 0.42, H * 0.68, 11);
+      if (hasMine) drawDirtPath(ctx, W * 0.50, H * 0.48, W * 0.80, H * 0.78, 10);
     }
 
-    // Workshop props (bench + kiln)
-    ctx.fillStyle = '#78512d';
-    ctx.strokeStyle = '#1f140a';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(W * 0.37, H * 0.67, 26, 12, 3);
-    ctx.fill();
-    ctx.stroke();
-    if (gameState.biome?.hasKiln) {
-      ctx.fillStyle = '#9a3412';
-      ctx.beginPath();
-      ctx.arc(W * 0.54, H * 0.71, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fb923c';
-      ctx.beginPath();
-      ctx.arc(W * 0.54, H * 0.71, 4, 0, Math.PI * 2);
-      ctx.fill();
+    // Always present natural foraging nodes (clickable!)
+    drawWildTree(ctx, W * 0.73, H * 0.17, season, 0.95, timeMs, 0.2);
+    drawWildTree(ctx, W * 0.86, H * 0.16, season, 1.05, timeMs, 1.7);
+    drawWildTree(ctx, W * 0.89, H * 0.30, season, 0.88, timeMs, 3.1);
+    drawBerryBushes(ctx, W * 0.79, H * 0.27, season, stocks.berries || 0, stocks.herbs || 0, selectedObjectId === 'berry_bush');
+    hitObjects.push({ id: 'berry_bush', x: 79, y: 27, r: 7 });
+
+    drawWoodPile(ctx, W * 0.66, H * 0.32, stocks.stick || 0, stocks.wood || 0, selectedObjectId === 'wood_pile');
+    hitObjects.push({ id: 'wood_pile', x: 66, y: 32, r: 7 });
+
+    drawStoneOutcrop(ctx, W * 0.70, H * 0.76, stocks.sharp_stone || 0, stocks.flint || 0, stocks.clay || 0, selectedObjectId === 'stone_outcrop');
+    hitObjects.push({ id: 'stone_outcrop', x: 70, y: 76, r: 7 });
+
+    // Emergent Hearth (only once fire discovered or lit)
+    if (fireDiscovered) {
+      drawHearth(ctx, W * 0.50, H * 0.48, hasFire, hasStoneHearth, timeMs, hasFire ? (isEn ? '🔥 Hearth' : '🔥 Ognisko') : (isEn ? 'Ash Pit' : 'Palenisko'), selectedObjectId === 'hearth');
+      hitObjects.push({ id: 'hearth', x: 50, y: 48, r: 7 });
     }
 
-    // Trees in Forest zone
-    drawTree(ctx, W * 0.74, H * 0.21, season, 0.95);
-    drawTree(ctx, W * 0.85, H * 0.19, season, 1.05);
-    drawTree(ctx, W * 0.79, H * 0.32, season, 0.88);
-    drawTree(ctx, W * 0.89, H * 0.35, season, 0.92);
-
-    // Quarry rocks
-    ctx.fillStyle = '#78716c';
-    ctx.strokeStyle = '#292524';
-    ctx.lineWidth = 1.5;
-    for (const [rx, ry, rr] of [[0.75, 0.75, 11], [0.84, 0.73, 14], [0.80, 0.84, 10]]) {
-      ctx.beginPath();
-      ctx.arc(W * rx, H * ry, rr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    // Emergent Shelters (0 at game start!)
+    if (shelters > 0) {
+      for (let i = 0; i < shelters; i++) {
+        const sx = 14 + (i % 2) * 14;
+        const sy = 19 + Math.floor(i / 2) * 12;
+        drawHut(ctx, W * (sx / 100), H * (sy / 100), i < stones, selectedObjectId === 'shelters');
+      }
+      hitObjects.push({ id: 'shelters', x: 20, y: 22, r: 10 });
     }
 
-    // Central Hearth
-    const hasFire = (gameState.biome?.activeFireTicks ?? 0) > 0;
-    drawHearth(ctx, hx, hy, hasFire, timeMs, hasFire ? (isEn ? '🔥 Hearth' : '🔥 Ognisko') : (isEn ? 'Ash Pit' : 'Palenisko'));
+    // Emergent Workshop & Communal Store
+    if (hasWorkshop) {
+      drawWorkshopBench(ctx, W * 0.40, H * 0.68, storeCount, Boolean(b.hasKiln), selectedObjectId === 'workshop', isEn ? '🔨 Workshop' : '🔨 Warsztat');
+      hitObjects.push({ id: 'workshop', x: 40, y: 68, r: 8 });
+    }
 
-    // Day/Night overlay
+    // Emergent Ore Seam / Mine
+    if (hasMine) {
+      drawOreMine(ctx, W * 0.84, H * 0.76, oreTotal, stocks.coal || 0, selectedObjectId === 'mine', isEn ? '⛏ Ore' : '⛏ Złoża');
+      hitObjects.push({ id: 'mine', x: 84, y: 76, r: 8 });
+    }
+
+    // Emergent Farm Plot
+    if (hasFarm) {
+      drawFarmPlot(ctx, W * 0.22, H * 0.68, b.soilHealth ?? 100, stocks.wild_grain || 0, selectedObjectId === 'farm', isEn ? '🌾 Soil' : '🌾 Pole');
+      hitObjects.push({ id: 'farm', x: 22, y: 68, r: 8 });
+    }
+
+    // Emergent Livestock Pen
+    if ((b.livestockCount ?? 0) > 0) {
+      drawLivestockPen(ctx, W * 0.19, H * 0.47, b.livestockCount, timeMs, selectedObjectId === 'livestock', isEn ? '🐐 Herd' : '🐐 Stado');
+      hitObjects.push({ id: 'livestock', x: 19, y: 47, r: 8 });
+    }
+
+    // Emergent Granary
+    if ((b.granaryCount ?? 0) > 0) {
+      drawGranary(ctx, W * 0.38, H * 0.20, b.granaryCount, b.storedFood ?? 0, selectedObjectId === 'granary', isEn ? '🏚 Granary' : '🏚 Spichlerz');
+      hitObjects.push({ id: 'granary', x: 38, y: 20, r: 7 });
+    }
+
+    // Emergent Archive Shrine
+    if (b.hasWrittenRecords || (b.archiveCount ?? 0) > 0) {
+      drawArchiveShrine(ctx, W * 0.56, H * 0.22, b.archiveCount ?? 0, selectedObjectId === 'archive', isEn ? '📜 Archive' : '📜 Archiwum');
+      hitObjects.push({ id: 'archive', x: 56, y: 22, r: 7 });
+    }
+
+    // Living RimWorld-style Pawns
+    const pop = [...(gameState.alivePopulation || [])].sort((a, b) => (a.campY ?? 50) - (b.campY ?? 50));
+    for (const a of pop) {
+      drawRimWorldPawn(ctx, a, ((a.campX ?? 50) / 100) * W, ((a.campY ?? 50) / 100) * H, timeMs, a.id === selectedAgentId);
+    }
+
+    ctx.restore();
+
+    // Soft drifting cloud shadow in daytime
     const overlay = getLightingOverlay(gameState.summary?.minuteOfDay);
-    if (overlay) {
+    if (!overlay) {
+      const cx = ((timeMs * 0.012) % (W + 200)) - 100;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.07)';
+      ctx.beginPath();
+      ctx.ellipse(cx, H * 0.32, 95, 42, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
       ctx.fillStyle = overlay;
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Living RimWorld-style Pawns (sorted by Y for proper overlap)
-    const pop = [...(gameState.alivePopulation || [])].sort((a, b) => (a.campY ?? 50) - (b.campY ?? 50));
-    for (const a of pop) {
-      const px = ((a.campX ?? 50) / 100) * W;
-      const py = ((a.campY ?? 50) / 100) * H;
-      drawRimWorldPawn(ctx, a, px, py, timeMs, a.id === selectedAgentId);
-    }
-
-    // Weather particles
     renderWeatherParticles(ctx, W, H, season, weather, timeMs);
+    lastHitObjects = hitObjects;
   }
 
-  global.PrimordialCampRenderer = { renderCampView };
+  function getInteractiveObjects() {
+    return lastHitObjects;
+  }
+
+  global.PrimordialCampRenderer = { renderCampView, getInteractiveObjects };
 })(window);
