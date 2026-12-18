@@ -26,7 +26,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
 
 ### Faza 2: Zamiana symulatora w prawdziwą GRĘ (Gameplay Loop)
 
-- [ ] **2.1. Projekt pętli rozgrywki i roli gracza** (`/grill-me`)
+- [x] **2.1. Projekt pętli rozgrywki i roli gracza** (`/grill-me`)
   ```text
   Chcę zamienić primordial-sim z pasywnego symulatora w wciągającą grę strategiczno-kronikarską na Steam (w stylu King of Dragon Pass / RimWorld / WorldBox).
   Zaprojektuj rolę gracza (np. Duch Opiekuńczy / Rada Starszych), system interaktywnych dylematów w kronice (wydarzenia z 2–3 wyborami mającymi realne konsekwencje), priorytety osady oraz warunki zwycięstwa/celów epokowych.
