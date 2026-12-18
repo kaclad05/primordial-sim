@@ -24,6 +24,14 @@ export interface AgentExperience {
   healing: number;
 }
 
+export interface AgentActivityLogEntry {
+  day: number;
+  timeStr: string;
+  action: string;
+  labelPl: string;
+  labelEn: string;
+}
+
 /**
  * Reprezentacja pojedynczego mieszkańca osady.
  */
@@ -80,4 +88,18 @@ export interface Agent {
   lastDiscoveryTick?: number;
   /** ID mistrza prowadzącego terminowanie (system Mistrz–Uczeń) */
   mentorId?: string;
+  /** Bieżąca czynność w trybie czasu rzeczywistego (np. 'hunt', 'rest', 'craft_known') */
+  currentAction?: string;
+  actionLabelPl?: string;
+  actionLabelEn?: string;
+  actionRecipeId?: string;
+  actionTicksRemaining?: number;
+  actionTotalTicks?: number;
+  /** Współrzędne lokalne w widoku obozu (0–100) */
+  campX?: number;
+  campY?: number;
+  campTargetX?: number;
+  campTargetY?: number;
+  /** Osobisty dziennik czynności z ostatnich godzin/dni */
+  dailyLog?: AgentActivityLogEntry[];
 }

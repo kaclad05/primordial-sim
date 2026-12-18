@@ -64,6 +64,7 @@ export class UiSessionManager {
 
     const engine = new SimulationEngine({ seed, years, mode, initialPopulation });
     this.activeSession = engine.createSession({
+      scale: 'realtime',
       gameMode,
       initialSpeed: 'paused',
       autosaveIntervalYears: 5,
@@ -80,11 +81,13 @@ export class UiSessionManager {
     return this.buildSnapshot(locale);
   }
 
-  step(kind: 'tick' | 'day' | 'season', locale: Locale = 'pl') {
+  step(kind: 'tick' | 'hour' | 'day' | 'season', locale: Locale = 'pl') {
     if (!this.activeSession) this.startNewGame({ lang: locale });
     const session = this.activeSession!;
     if (kind === 'tick') {
       session.stepTick();
+    } else if (kind === 'hour') {
+      session.stepHour();
     } else if (kind === 'day') {
       session.stepDay();
     } else {
@@ -189,6 +192,8 @@ export class UiSessionManager {
         season: state.season,
         dayInSeason: state.dayInSeason ?? 1,
         dayPhase: state.dayPhase ?? 'dawn',
+        minuteOfDay: state.minuteOfDay ?? 360,
+        timeString: state.timeString ?? '06:00',
         weather: state.weather,
         temperature: state.temperature,
         eraName: getEraName(summary.highestTier, locale),
@@ -245,10 +250,23 @@ export class UiSessionManager {
           health: Math.round(a.health),
           hunger: Math.round(a.hunger),
           warmth: Math.round(a.warmth),
+          energy: Math.round(a.energy),
           isSick: Boolean(a.isSick),
           settlementId: a.settlementId ?? DEFAULT_SETTLEMENT_ID,
           traits: a.traits,
           knownRecipesCount: a.knownRecipes.length,
+          currentAction: a.currentAction ?? null,
+          actionLabel: locale === 'en' ? (a.actionLabelEn ?? '') : (a.actionLabelPl ?? ''),
+          actionTicksRemaining: a.actionTicksRemaining ?? 0,
+          actionTotalTicks: a.actionTotalTicks ?? 0,
+          campX: a.campX ?? 50,
+          campY: a.campY ?? 50,
+          dailyLog: (a.dailyLog ?? []).map((entry) => ({
+            day: entry.day,
+            timeStr: entry.timeStr,
+            action: entry.action,
+            label: locale === 'en' ? entry.labelEn : entry.labelPl,
+          })),
         })),
       chronicleLines: chronicleLines.slice(-150),
     };

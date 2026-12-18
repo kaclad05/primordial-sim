@@ -57,6 +57,7 @@ export interface SerializedRuntimeState {
 }
 
 export interface SerializedSessionState {
+  scale?: 'macro' | 'realtime';
   gameMode: GameModeId;
   controlStyle: PlayerControlStyle;
   speed: GameSpeed;

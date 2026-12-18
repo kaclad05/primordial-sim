@@ -38,7 +38,8 @@ export function advanceWeatherAndEcosystem(
 ): void {
   const distributions = config.weatherBySeason[state.season];
   const isSeasonStart = state.tickInSeason === 1;
-  const isDawn = (state.dayPhase ?? 'dawn') === 'dawn';
+  const isMacro = config.ticksPerSeason < 10;
+  const isDawn = isMacro || (state.dayPhase ?? 'dawn') === 'dawn';
 
   let chosen = distributions.find((d) => d.weather === state.weather);
   if (isSeasonStart || !chosen || (isDawn && rng.chance(0.45))) {
@@ -56,8 +57,15 @@ export function advanceWeatherAndEcosystem(
 
   state.weather = chosen.weather;
   const baseTemp = config.seasonBaseTemperatures[state.season];
-  const phaseTempDelta =
-    state.dayPhase === 'night' ? -6 : state.dayPhase === 'dawn' ? -2 : state.dayPhase === 'day' ? 2 : -1;
+  const phaseTempDelta = isMacro
+    ? 0
+    : state.dayPhase === 'night'
+      ? -6
+      : state.dayPhase === 'dawn'
+        ? -2
+        : state.dayPhase === 'day'
+          ? 2
+          : -1;
   const jitter = rng.int(-config.temperatureJitter, config.temperatureJitter);
   state.temperature = baseTemp + chosen.tempDelta + phaseTempDelta + jitter;
 
@@ -98,26 +106,26 @@ export function advanceWeatherAndEcosystem(
   if (isDawn) {
     if (state.season === 'spring') {
       for (const id of catalog.plantFoodIds) {
-        const bonus = state.weather === 'frost' ? 2 : rng.int(4, 8);
+        const bonus = state.weather === 'frost' ? 1 : rng.int(2, 4);
         addStock(state, id, bonus, config);
       }
-      for (const id of catalog.fiberIds) addStock(state, id, rng.int(3, 5), config);
-      for (const id of catalog.woodIds) addStock(state, id, rng.int(4, 7), config);
+      for (const id of catalog.fiberIds) addStock(state, id, rng.int(2, 4), config);
+      for (const id of catalog.woodIds) addStock(state, id, rng.int(2, 4), config);
     } else if (state.season === 'summer') {
       for (const id of catalog.plantFoodIds) {
-        addStock(state, id, Math.max(1, Math.round(rng.int(5, 9) * droughtMult)), config);
+        addStock(state, id, Math.max(0, Math.round(rng.int(3, 6) * droughtMult)), config);
       }
-      for (const id of catalog.fiberIds) addStock(state, id, rng.int(3, 5), config);
-      for (const id of catalog.woodIds) addStock(state, id, rng.int(4, 7), config);
+      for (const id of catalog.fiberIds) addStock(state, id, rng.int(2, 3), config);
+      for (const id of catalog.woodIds) addStock(state, id, rng.int(2, 4), config);
     } else if (state.season === 'autumn') {
       for (const id of catalog.plantFoodIds) {
-        const gain = state.weather === 'frost' ? 1 : rng.int(3, 6);
+        const gain = state.weather === 'frost' ? 0 : rng.int(1, 3);
         addStock(state, id, gain, config);
       }
-      for (const id of catalog.woodIds) addStock(state, id, rng.int(3, 6), config);
+      for (const id of catalog.woodIds) addStock(state, id, rng.int(2, 4), config);
     } else {
       for (const id of catalog.woodIds) {
-        addStock(state, id, Math.max(2, Math.round(rng.int(2, 4) * blizzardMult)), config);
+        addStock(state, id, Math.max(1, Math.round(rng.int(1, 2) * blizzardMult)), config);
       }
     }
   }
@@ -131,7 +139,7 @@ export function advanceWeatherAndEcosystem(
     let fireDecay = 1;
     const fueled = state.biome.hasKiln
       ? consumeCarbonFuel(state, catalog, cache) || consumeAnyFireFuel(state, catalog, cache)
-      : state.tickInSeason % 4 === 1
+      : state.tickInSeason % 2 === 1
         ? consumeAnyFireFuel(state, catalog, cache)
         : true;
     if (!fueled) {

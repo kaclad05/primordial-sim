@@ -161,22 +161,39 @@ describe('InteractiveSimulationSession', () => {
     expect(sessionB.getState().discoveries.length).toBe(sessionA.getState().discoveries.length);
   });
 
-  it('cycles through dawn, day, dusk, and night across 15 days per season and supports stepDay and 8x speed', () => {
-    const session = new SimulationEngine({ years: 5, seed: 'day-night-cycle' }).createSession({
+  it('runs realtime 5-min micro-tick day/night cycle (6 min/day at 1x), multi-tick NPC actions, dailyLog, and 16x speed', () => {
+    expect(SPEED_TICK_INTERVAL_MS['1x'] * 288).toBe(360_000); // 6 minutes per day at 1x
+
+    const session = new SimulationEngine({ years: 5, seed: 'realtime-day-night' }).createSession({
+      scale: 'realtime',
       enableDilemmas: false,
-      initialSpeed: '8x',
+      initialSpeed: '16x',
     });
 
-    const phases: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      session.stepTick();
-      phases.push(`${session.getState().dayInSeason}:${session.getState().dayPhase}`);
-    }
-    expect(phases).toEqual(['1:dawn', '1:day', '1:dusk', '1:night']);
+    expect(session.getSpeed()).toBe('16x');
+    expect(session.getState().timeString).toBe('06:00');
+    expect(session.getState().dayPhase).toBe('dawn');
 
-    session.stepDay();
-    expect(session.getState().dayInSeason).toBe(2);
+    // Step 3 in-game hours (36 micro-ticks)
+    session.stepHour();
+    session.stepHour();
+    session.stepHour();
+    expect(session.getState().timeString).toBe('09:00');
+    expect(session.getState().dayPhase).toBe('day');
+
+    // Every alive NPC should have an active task, camp coordinates, and daily log after advancing hours
+    const alive = session.getState().population.filter((a) => a.status === 'alive');
+    expect(alive.some((a) => Boolean(a.currentAction))).toBe(true);
+    expect(alive.every((a) => typeof a.campX === 'number' && typeof a.campY === 'number')).toBe(true);
+
+    // Step to evening/night and verify dailyLog records completed activities
+    for (let h = 0; h < 14; h++) session.stepHour();
     expect(session.getState().dayPhase).toBe('night');
-    expect(session.getSpeed()).toBe('8x');
+    expect(alive.some((a) => (a.dailyLog?.length ?? 0) > 0)).toBe(true);
+
+    // Step full day
+    const dayBefore = session.getState().dayInSeason ?? 1;
+    session.stepDay();
+    expect(session.getState().dayInSeason).toBe(dayBefore + 1);
   });
 });

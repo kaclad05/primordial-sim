@@ -132,6 +132,7 @@ export function importSaveGame(
   );
 
   const session = engine.createSession({
+    scale: save.session.scale ?? 'macro',
     gameMode: save.session.gameMode,
     controlStyle: save.session.controlStyle,
     initialSpeed: save.session.speed,

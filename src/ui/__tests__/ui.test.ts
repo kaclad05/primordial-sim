@@ -27,9 +27,15 @@ describe('UiSessionManager', () => {
       const afterSpeed = manager.setSpeed('2x', 'en');
       expect(afterSpeed.speed).toBe('2x');
       expect(afterSpeed.locale).toBe('en');
+      expect(afterSpeed.summary.timeString).toBe('06:00');
 
-      const afterStep = manager.step('season', 'en');
+      const afterHour = manager.step('hour', 'en');
+      expect(afterHour.summary.timeString).toBe('07:00');
+      expect(afterHour.alivePopulation[0]?.actionLabel.length).toBeGreaterThan(0);
+
+      const afterStep = manager.step('day', 'en');
       expect(afterStep.summary.eraName).toContain('Tier');
+      expect(afterStep.alivePopulation.some((a) => a.dailyLog.length > 0)).toBe(true);
 
       const afterDir = manager.setDirectives('settlement-0', { preset: 'age_of_discovery' }, 'en');
       expect(afterDir.directivesBySettlement['settlement-0']?.preset).toBe('age_of_discovery');

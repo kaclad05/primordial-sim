@@ -31,6 +31,12 @@ import {
   evaluateEpochProgress,
 } from './epochProgress';
 import {
+  MICRO_TICKS_PER_DAY,
+  REALTIME_TICKS_PER_SEASON,
+  initializeRealtimeState,
+  runRealtimeMicroTick,
+} from './realtimeEngine';
+import {
   type SimulationRuntime,
   createSimulationRuntime,
   runEndOfSeason,
@@ -38,7 +44,10 @@ import {
 } from './stepCore';
 import { SEASONS } from './world';
 
+export type SimulationScale = 'macro' | 'realtime';
+
 export interface InteractiveSessionOptions {
+  scale?: SimulationScale;
   gameMode?: GameModeId;
   controlStyle?: PlayerControlStyle;
   initialSpeed?: GameSpeed;
@@ -53,6 +62,8 @@ export type { EpochProgressReport, TickStepResult };
 
 export class InteractiveSimulationSession {
   private readonly runtime: SimulationRuntime;
+  private readonly scale: SimulationScale;
+  private readonly ticksPerSeasonEffective: number;
   private readonly modeDef: GameModeDefinition;
   private readonly enableDilemmas: boolean;
   private readonly autosaveIntervalYears: number;
@@ -79,6 +90,13 @@ export class InteractiveSimulationSession {
     options?: InteractiveSessionOptions,
   ) {
     this.runtime = createSimulationRuntime(simConfig, balance, craftingEngine);
+    this.scale = options?.scale ?? 'macro';
+    this.ticksPerSeasonEffective =
+      this.scale === 'realtime' ? REALTIME_TICKS_PER_SEASON : this.runtime.ticksPerSeason;
+    if (this.scale === 'realtime') {
+      initializeRealtimeState(this.runtime.state);
+    }
+
     this.modeDef = getGameModeDefinition(options?.gameMode ?? 'epochs');
     this.controlStyle = options?.controlStyle ?? this.modeDef.defaultControlStyle;
     this.pauseOnDilemma = options?.pauseOnDilemma ?? this.modeDef.pauseOnDilemmaByDefault;
@@ -105,27 +123,14 @@ export class InteractiveSimulationSession {
 
   setSpeed(speed: GameSpeed): void {
     this.speed = speed;
-    if (speed !== 'paused') {
-      this.lastActiveSpeed = speed;
-    }
+    if (speed !== 'paused') this.lastActiveSpeed = speed;
   }
-
   togglePause(): GameSpeed {
-    if (this.speed === 'paused') {
-      this.speed = this.lastActiveSpeed;
-    } else {
-      this.speed = 'paused';
-    }
+    this.speed = this.speed === 'paused' ? this.lastActiveSpeed : 'paused';
     return this.speed;
   }
-
-  setControlStyle(style: PlayerControlStyle): void {
-    this.controlStyle = style;
-  }
-
-  setPauseOnDilemma(enabled: boolean): void {
-    this.pauseOnDilemma = enabled;
-  }
+  setControlStyle(style: PlayerControlStyle): void { this.controlStyle = style; }
+  setPauseOnDilemma(enabled: boolean): void { this.pauseOnDilemma = enabled; }
 
   setDirectives(
     settlementId: string = DEFAULT_SETTLEMENT_ID,
@@ -218,12 +223,10 @@ export class InteractiveSimulationSession {
       this.runtime.seasonEvents = [];
     }
 
-    const tickStatus = runSingleTick(
-      this.runtime,
-      this.currentYear,
-      season,
-      this.currentTickInSeason,
-    );
+    const tickStatus =
+      this.scale === 'realtime'
+        ? runRealtimeMicroTick(this.runtime, this.currentYear, season, this.currentTickInSeason)
+        : runSingleTick(this.runtime, this.currentYear, season, this.currentTickInSeason);
 
     if (tickStatus !== 'ok') {
       return {
@@ -238,7 +241,7 @@ export class InteractiveSimulationSession {
     let seasonEnded = false;
     let triggeredDilemma: PendingDilemma | null = null;
 
-    if (this.currentTickInSeason >= this.runtime.ticksPerSeason) {
+    if (this.currentTickInSeason >= this.ticksPerSeasonEffective) {
       runEndOfSeason(this.runtime, season);
       seasonEnded = true;
 
@@ -286,29 +289,26 @@ export class InteractiveSimulationSession {
     };
   }
 
-  stepDay(): TickStepResult[] {
+  private stepBatch(count: number): TickStepResult[] {
     const results: TickStepResult[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < count; i++) {
       const res = this.stepTick();
       results.push(res);
-      if (!res.advanced || res.seasonEnded || res.triggeredDilemma || res.isExtinct) {
-        break;
-      }
+      if (!res.advanced || res.seasonEnded || res.triggeredDilemma || res.isExtinct) break;
     }
     return results;
   }
 
+  stepHour(): TickStepResult[] {
+    return this.stepBatch(this.scale === 'realtime' ? 12 : 1);
+  }
+
+  stepDay(): TickStepResult[] {
+    return this.stepBatch(this.scale === 'realtime' ? MICRO_TICKS_PER_DAY : 1);
+  }
+
   stepSeason(): TickStepResult[] {
-    const results: TickStepResult[] = [];
-    const maxSteps = this.runtime.ticksPerSeason;
-    for (let i = 0; i < maxSteps; i++) {
-      const res = this.stepTick();
-      results.push(res);
-      if (!res.advanced || res.seasonEnded || res.triggeredDilemma || res.isExtinct) {
-        break;
-      }
-    }
-    return results;
+    return this.stepBatch(this.ticksPerSeasonEffective);
   }
 
   advanceRealTime(deltaMs: number): TickStepResult[] {
@@ -357,6 +357,7 @@ export class InteractiveSimulationSession {
 
   getSessionSnapshot(): SerializedSessionState {
     return {
+      scale: this.scale,
       gameMode: this.modeDef.id,
       controlStyle: this.controlStyle,
       speed: this.speed,

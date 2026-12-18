@@ -1,16 +1,10 @@
 let gameState = null;
 let activeTab = 'chronicle';
+let leftViewMode = 'camp'; // 'camp' | 'world'
 let mapZoom = 1;
 let selectedSettlementId = 'settlement-0';
+let selectedAgentId = null;
 let timerId = null;
-
-const BIOME_COLORS = {
-  forest: '#2b593f',
-  plains: '#6f8b4a',
-  hills: '#8c7250',
-  mountains: '#57534e',
-  river: '#2d6a9f',
-};
 
 const langSelect = document.getElementById('langSelect');
 langSelect.value = localStorage.getItem('primordial_lang') === 'en' ? 'en' : 'pl';
@@ -44,8 +38,8 @@ function syncLoopTimer() {
     timerId = null;
   }
   if (!gameState || gameState.isPaused || gameState.summary?.survived === false) return;
-  const intervals = { '1x': 1500, '2x': 750, '4x': 350, '8x': 100 };
-  const ms = intervals[gameState.speed] || 1500;
+  const intervals = { '1x': 1250, '2x': 625, '4x': 312, '8x': 156, '16x': 78 };
+  const ms = intervals[gameState.speed] || 1250;
   timerId = setInterval(async () => {
     if (!gameState || gameState.isPaused) return;
     await apiPost('/api/game/step', { action: 'tick' });
@@ -59,10 +53,11 @@ function renderHud() {
   const seasonLabel = d.seasons[summary.season] || summary.season;
   const phaseLabel = d.dayPhases?.[summary.dayPhase] || summary.dayPhase || '';
   const dayNum = summary.dayInSeason ?? 1;
+  const timeStr = summary.timeString || '06:00';
   const weatherLabel = d.weather[summary.weather] || summary.weather;
 
   document.getElementById('hudDate').textContent =
-    `${isEn ? 'Yr' : 'Rok'} ${summary.year} • ${seasonLabel} • ${isEn ? 'Day' : 'Dzień'} ${dayNum} • ${phaseLabel}`;
+    `${isEn ? 'Yr' : 'Rok'} ${summary.year} • ${seasonLabel} • ${isEn ? 'Day' : 'Dzień'} ${dayNum} • ${timeStr} (${phaseLabel})`;
   document.getElementById('hudWeather').textContent = `${weatherLabel} (${summary.temperature}°C)`;
   document.getElementById('hudEra').textContent = summary.eraName;
   document.getElementById('hudPop').textContent = `👥 ${summary.finalAlivePopulation}`;
@@ -80,22 +75,57 @@ function renderHud() {
   document.getElementById('tabClanBtn').textContent = d.tabs.population;
   document.getElementById('stepDayBtn').textContent = isEn ? '+1 Day' : '+1 Dzień';
   document.getElementById('stepSeasonBtn').textContent = isEn ? '+1 Season' : '+1 Pora';
-  document.getElementById('mapTitle').textContent = isEn ? 'Cartographic World Map' : 'Mapa Kartograficzna Świata';
+  document.getElementById('viewCampBtn').textContent = isEn ? '⛺ Camp NPCs' : '⛺ Obóz NPC';
+  document.getElementById('viewWorldBtn').textContent = isEn ? '🗺️ World Map' : '🗺️ Mapa Świata';
+  document.getElementById('viewCampBtn').classList.toggle('active', leftViewMode === 'camp');
+  document.getElementById('viewWorldBtn').classList.toggle('active', leftViewMode === 'world');
 
   document.querySelectorAll('.speed-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.speed === gameState.speed);
   });
 }
 
+function renderNpcBottomInspector() {
+  const el = document.getElementById('ecologyInspector');
+  if (!gameState || leftViewMode !== 'camp') return;
+  const isEn = gameState.locale === 'en';
+  const pop = gameState.alivePopulation || [];
+  const agent = pop.find((a) => a.id === selectedAgentId) || pop[0];
+  if (!agent) return;
+  selectedAgentId = agent.id;
+
+  const pct = agent.actionTotalTicks > 0
+    ? Math.round(((agent.actionTotalTicks - agent.actionTicksRemaining) / agent.actionTotalTicks) * 100)
+    : 0;
+  const remMin = (agent.actionTicksRemaining || 0) * 5;
+  const taskText = agent.actionLabel
+    ? `${agent.actionLabel} (${pct}% • ~${remMin}m)`
+    : (isEn ? 'Deciding next task...' : 'Wybiera kolejną czynność...');
+
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <strong>👁️ ${agent.name} (${agent.age} ${isEn ? 'y' : 'l'}, ${gameState.dictionary.roles[agent.role] || agent.role})</strong>
+      <span style="color:#e5b853">${taskText}</span>
+    </div>
+    <div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">
+      ${isEn ? 'Hunger' : 'Głód'}: ${agent.hunger}/100 • ${isEn ? 'Energy' : 'Sen/Energia'}: ${agent.energy}/100 • ${isEn ? 'Warmth' : 'Ciepło'}: ${agent.warmth}/100 • ${isEn ? 'Health' : 'Zdrowie'}: ${agent.health}%
+    </div>
+  `;
+}
+
 function renderMap(timeMs = performance.now()) {
   const canvas = document.getElementById('worldMap');
-  window.PrimordialMapRenderer.renderWorldMap2D(
-    canvas,
-    gameState,
-    mapZoom,
-    selectedSettlementId,
-    timeMs,
-  );
+  if (leftViewMode === 'camp') {
+    window.PrimordialCampRenderer.renderCampView(canvas, gameState, selectedAgentId, timeMs);
+  } else {
+    window.PrimordialMapRenderer.renderWorldMap2D(
+      canvas,
+      gameState,
+      mapZoom,
+      selectedSettlementId,
+      timeMs,
+    );
+  }
 }
 
 function renderTab() {
@@ -165,20 +195,31 @@ function renderTab() {
 
   if (activeTab === 'clan') {
     const roles = ['generalist', 'hunter', 'smith', 'farmer', 'herbalist', 'elder'];
-    el.innerHTML = `
+    const inspected = gameState.alivePopulation.find((a) => a.id === selectedAgentId) || gameState.alivePopulation[0];
+    const inspectorHtml = inspected ? `
+      <div style="background:rgba(255,255,255,0.55);border:1px solid var(--border-parchment);border-radius:8px;padding:10px;margin-bottom:12px">
+        <strong>🔍 ${inspected.name}</strong> — ${inspected.actionLabel || (isEn ? 'Idle' : 'Bezczynny')}<br/>
+        <small>${isEn ? 'Energy' : 'Energia'}: ${inspected.energy}% • ${isEn ? 'Hunger' : 'Głód'}: ${inspected.hunger}/100 • ${isEn ? 'Warmth' : 'Ciepło'}: ${inspected.warmth}/100</small>
+        <div style="margin-top:6px;font-size:0.78rem;max-height:110px;overflow-y:auto">
+          ${[...(inspected.dailyLog || [])].reverse().map((e) => `<div><strong>${isEn ? 'D' : 'Dz'}${e.day} ${e.timeStr}</strong> — ${e.label}</div>`).join('') || `<em>${isEn ? 'No completed activities yet today.' : 'Brak ukończonych czynności.'}</em>`}
+        </div>
+      </div>
+    ` : '';
+
+    el.innerHTML = `${inspectorHtml}
       <table>
-        <thead><tr><th>${isEn ? 'Name' : 'Imię'}</th><th>${isEn ? 'Age' : 'Wiek'}</th><th>${isEn ? 'Role' : 'Rola'}</th><th>${isEn ? 'Health' : 'Zdrowie'}</th></tr></thead>
+        <thead><tr><th>${isEn ? 'Name' : 'Imię'}</th><th>${isEn ? 'Age' : 'Wiek'}</th><th>${isEn ? 'Activity' : 'Czynność'}</th><th>${isEn ? 'Role' : 'Rola'}</th></tr></thead>
         <tbody>
           ${gameState.alivePopulation.map((a) => `
-            <tr>
-              <td>${a.name}</td>
+            <tr onclick="selectNpc('${a.id}')" style="cursor:pointer;${a.id === selectedAgentId ? 'background:rgba(200,155,60,0.22)' : ''}">
+              <td><strong>${a.name}</strong></td>
               <td>${a.age}</td>
+              <td><small>${a.actionLabel || '—'}</small></td>
               <td>
-                <select onchange="assignRole('${a.settlementId}', '${a.id}', this.value)">
+                <select onclick="event.stopPropagation()" onchange="assignRole('${a.settlementId}', '${a.id}', this.value)">
                   ${roles.map((r) => `<option value="${r}" ${a.role === r ? 'selected' : ''}>${d.roles[r] || r}</option>`).join('')}
                 </select>
               </td>
-              <td>${a.health}%</td>
             </tr>
           `).join('')}
         </tbody>
@@ -190,11 +231,13 @@ function renderTab() {
 function renderAll() {
   renderHud();
   renderMap();
+  renderNpcBottomInspector();
   renderTab();
   syncLoopTimer();
   window.PrimordialTutorial?.renderTutorialBanner(gameState);
 }
 
+window.selectNpc = (id) => { selectedAgentId = id; renderMap(); renderNpcBottomInspector(); renderTab(); };
 window.resolveDilemma = (instanceId, choiceId) => apiPost('/api/game/dilemma', { instanceId, choiceId });
 window.applyPreset = (preset) => apiPost('/api/game/directives', { settlementId: selectedSettlementId, preset });
 window.assignRole = (settlementId, agentId, role) => apiPost('/api/game/role', { settlementId, agentId, role });
@@ -202,8 +245,13 @@ window.assignRole = (settlementId, agentId, role) => apiPost('/api/game/role', {
 document.querySelectorAll('.speed-btn').forEach((btn) => {
   btn.addEventListener('click', () => apiPost('/api/game/speed', { speed: btn.dataset.speed }));
 });
+document.getElementById('stepHourBtn').addEventListener('click', () => apiPost('/api/game/step', { action: 'hour' }));
 document.getElementById('stepDayBtn').addEventListener('click', () => apiPost('/api/game/step', { action: 'day' }));
 document.getElementById('stepSeasonBtn').addEventListener('click', () => apiPost('/api/game/step', { action: 'season' }));
+
+document.getElementById('viewCampBtn').addEventListener('click', () => { leftViewMode = 'camp'; renderHud(); renderMap(); renderNpcBottomInspector(); });
+document.getElementById('viewWorldBtn').addEventListener('click', () => { leftViewMode = 'world'; renderHud(); renderMap(); });
+
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -218,9 +266,28 @@ document.getElementById('zoomOutBtn').addEventListener('click', () => { mapZoom 
 document.getElementById('zoomResetBtn').addEventListener('click', () => { mapZoom = 1; renderMap(); });
 
 document.getElementById('worldMap').addEventListener('click', (e) => {
-  if (!gameState?.map) return;
+  if (!gameState) return;
   const canvas = document.getElementById('worldMap');
   const rect = canvas.getBoundingClientRect();
+  if (leftViewMode === 'camp') {
+    const cx = ((e.clientX - rect.left) / rect.width) * 100;
+    const cy = ((e.clientY - rect.top) / rect.height) * 100;
+    let closest = null;
+    let bestD = 12;
+    for (const a of gameState.alivePopulation || []) {
+      const d = Math.hypot((a.campX ?? 50) - cx, (a.campY ?? 50) - cy);
+      if (d < bestD) { bestD = d; closest = a; }
+    }
+    if (closest) {
+      selectedAgentId = closest.id;
+      renderMap();
+      renderNpcBottomInspector();
+      if (activeTab === 'clan') renderTab();
+    }
+    return;
+  }
+
+  if (!gameState.map) return;
   const baseCell = Math.min(canvas.width / gameState.map.width, canvas.height / gameState.map.height) * mapZoom;
   const x = Math.floor((e.clientX - rect.left) / baseCell);
   const y = Math.floor((e.clientY - rect.top) / baseCell);
@@ -238,7 +305,10 @@ document.getElementById('worldMap').addEventListener('click', (e) => {
 
 const mapTooltip = document.getElementById('mapTooltip');
 document.getElementById('worldMap').addEventListener('mousemove', (e) => {
-  if (!gameState?.map) return;
+  if (!gameState || leftViewMode === 'camp' || !gameState.map) {
+    mapTooltip.classList.add('hidden');
+    return;
+  }
   const canvas = document.getElementById('worldMap');
   const rect = canvas.getBoundingClientRect();
   const baseCell = Math.min(canvas.width / gameState.map.width, canvas.height / gameState.map.height) * mapZoom;
@@ -262,7 +332,7 @@ document.getElementById('worldMap').addEventListener('mouseleave', () => {
 });
 
 function animateMap(now) {
-  if (gameState?.map) renderMap(now);
+  if (gameState) renderMap(now);
   requestAnimationFrame(animateMap);
 }
 requestAnimationFrame(animateMap);

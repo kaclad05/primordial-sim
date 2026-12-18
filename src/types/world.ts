@@ -117,6 +117,8 @@ export interface WorldState {
   tickInSeason: number;
   dayInSeason?: number;
   dayPhase?: DayPhase;
+  minuteOfDay?: number;
+  timeString?: string;
   totalTicks: number;
   weather: WeatherType;
   /** Temperatura otoczenia w stopniach Celsjusza */

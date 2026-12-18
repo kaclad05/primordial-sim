@@ -389,10 +389,10 @@ describe('SimulationEngine', () => {
 
     expect(seasonsSeen).toHaveLength(20);
     expect(seasonsSeen.slice(0, 4)).toEqual(['spring', 'summer', 'autumn', 'winter']);
-    expect(res1.finalState.totalTicks).toBe(1200);
+    expect(res1.finalState.totalTicks).toBe(60);
     expect(res1.finalState.year).toBe(5);
     expect(res1.finalState.season).toBe('winter');
-    expect(res1.finalState.tickInSeason).toBe(60);
+    expect(res1.finalState.tickInSeason).toBe(3);
 
     // Full determinism
     expect(res1.summary).toEqual(res2.summary);
@@ -630,7 +630,7 @@ describe('SimulationEngine', () => {
   });
 
   it('keeps BALANCE_CONFIG aligned with expected baseline conventions', () => {
-    expect(BALANCE_CONFIG.ticksPerSeason).toBe(60);
+    expect(BALANCE_CONFIG.ticksPerSeason).toBe(3);
     expect(BALANCE_CONFIG.defaultInitialPopulation).toBe(8);
     expect(BALANCE_CONFIG.seasonBaseTemperatures.winter).toBeLessThan(0);
     expect(BALANCE_CONFIG.seasonBaseTemperatures.summer).toBeGreaterThan(20);
