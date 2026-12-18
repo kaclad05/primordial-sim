@@ -188,6 +188,7 @@ function renderAll() {
   renderMap();
   renderTab();
   syncLoopTimer();
+  window.PrimordialTutorial?.renderTutorialBanner(gameState);
 }
 
 window.resolveDilemma = (instanceId, choiceId) => apiPost('/api/game/dilemma', { instanceId, choiceId });
@@ -333,6 +334,10 @@ window.loadSlotFromModal = async (slotId) => {
 document.getElementById('quickSaveBtn').addEventListener('click', async () => {
   if (!gameState) return;
   await apiPost('/api/game/save', { slotId: 'manual-1', namePl: `Zapis — Rok ${gameState.summary.year}` });
+});
+
+document.getElementById('encyclopediaBtn').addEventListener('click', () => {
+  window.PrimordialTutorial?.openEncyclopediaModal(langSelect.value);
 });
 
 fetchState();

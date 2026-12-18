@@ -6,6 +6,7 @@ import { formatChronicle, scoreDramaticInterest } from '../chronicle';
 import { getCauseOfDeathName, getDictionary, getEraName, getItemName } from '../i18n';
 import { runSimulation } from '../simulation';
 import type { CauseOfDeath, Locale, SimulationMode } from '../types';
+import { buildPhysicsEncyclopedia } from './encyclopedia';
 import { UiSessionManager } from './sessionManager';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -84,6 +85,9 @@ export function createUiServer(saveDir?: string) {
       if (reqUrl.pathname === '/api/i18n') {
         return sendJson(res, 200, { locale: lang, dictionary: getDictionary(lang) });
       }
+      if (reqUrl.pathname === '/api/encyclopedia') {
+        return sendJson(res, 200, buildPhysicsEncyclopedia(lang));
+      }
       if (reqUrl.pathname === '/api/simulate') {
         return sendJson(res, 200, handleSimulateApi(reqUrl));
       }
@@ -161,6 +165,11 @@ export function createUiServer(saveDir?: string) {
       if (reqUrl.pathname === '/mapRenderer.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'mapRenderer.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/tutorial.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'tutorial.js'), 'utf8'));
         return;
       }
       if (reqUrl.pathname === '/app.js') {

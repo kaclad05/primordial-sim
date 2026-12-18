@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildPhysicsEncyclopedia } from '../encyclopedia';
 import { UiSessionManager } from '../sessionManager';
 
 describe('UiSessionManager', () => {
@@ -41,5 +42,15 @@ describe('UiSessionManager', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it('builds localized Material Physics Encyclopedia with 6 operators and all base materials', () => {
+    const pl = buildPhysicsEncyclopedia('pl');
+    const en = buildPhysicsEncyclopedia('en');
+
+    expect(pl.operators).toHaveLength(6);
+    expect(en.operators).toHaveLength(6);
+    expect(pl.materials.length).toBeGreaterThanOrEqual(18);
+    expect(en.materials.length).toBe(pl.materials.length);
   });
 });

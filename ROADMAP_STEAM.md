@@ -70,7 +70,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
   Zbuduj interaktywny renderer mapy 2D w Canvas/PixiJS: płynne biomy (rzeki, lasy, wzgórza, góry, równiny), wizualne zużywanie lasów i pól uprawnych, ikony osad zmieniające wygląd wraz z Epoką (Tier 1 -> Tier 5), animowane karawany handlowe i najazdy na mapie, podpowiedzi (tooltips) po najechaniu na kafelek.
   ```
 
-- [ ] **4.3. Samouczek (Tutorial / Onboarding) i podpowiedzi**
+- [x] **4.3. Samouczek (Tutorial / Onboarding) i podpowiedzi**
   ```text
   Dodaj krótki, nienachalny samouczek dla nowego gracza (pierwsze 3 lata pierwszej rozgrywki z podpowiedziami krok po kroku: jak działają pory roku, dlaczego ogień potrzebuje hubki, jak działa dziedziczenie wiedzy) oraz encyklopedię fizyki materiałów dostępną w grze.
   ```

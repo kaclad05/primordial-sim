@@ -29,6 +29,7 @@
       <div class="hud-pill" id="hudFood">🌾 0</div>
       <div class="hud-pill" id="hudFuel">🪵 0</div>
       <div class="hud-pill" id="hudGoals">🏆 0/5</div>
+      <button id="encyclopediaBtn" type="button" title="Encyklopedia fizyki">📖</button>
       <button id="quickSaveBtn" type="button">💾</button>
       <select id="langSelect">
         <option value="pl">PL</option>
@@ -36,6 +37,8 @@
       </select>
     </div>
   </header>
+
+  <div id="tutorialBanner" class="hidden" style="background:#2b2118;border-bottom:1px solid #c89b3c;padding:8px 16px;"></div>
 
   <!-- Main Workspace -->
   <main class="workspace">
@@ -76,6 +79,7 @@
   </div>
 
   <script src="/mapRenderer.js"></script>
+  <script src="/tutorial.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
