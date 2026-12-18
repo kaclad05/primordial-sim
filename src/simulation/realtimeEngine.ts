@@ -220,7 +220,7 @@ export function runRealtimeMicroTick(
     const agent = aliveAtStart[i]!;
     stepAgentMovement(agent);
 
-    const emergencyEat = agent.hunger >= 86 && agent.currentAction !== 'eat';
+    const emergencyEat = agent.hunger >= 75 && agent.currentAction !== 'eat';
     const emergencyWarm = agent.warmth <= 22 && agent.currentAction !== 'warm_up';
 
     if (!agent.currentAction || (agent.actionTicksRemaining ?? 0) <= 0 || emergencyEat || emergencyWarm) {

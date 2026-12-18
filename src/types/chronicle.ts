@@ -63,6 +63,9 @@ export interface ChronicleEventMetadata {
   mediumNamePl?: string;
   ritualKind?: 'feast' | 'hearth_vigil';
   departedCount?: number;
+  settlementName?: string;
+  dayInSeason?: number;
+  timeString?: string;
 }
 
 export interface ChronicleEvent {

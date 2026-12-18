@@ -167,11 +167,16 @@ export function formatSeasonNarrative(
     );
 
     if (deathCount > 0) {
+      const victimNames = formatPolishList(
+        starvationDeaths
+          .map((e) => e.metadata?.victimName ?? e.involvedAgentNames[0])
+          .filter((n): n is string => Boolean(n && n.trim())),
+      );
       const ending = hasExtinction
         ? 'lecz ratunek przyszedł za późno.'
         : 'dając osadzie szansę na przetrwanie.';
       lines.push(
-        `${prefix} Głód zabrał ${formatPeopleAcc(deathCount)}, ale ${discoverer} ${actionPhrase} i ${female ? 'uzyskała' : 'uzyskał'} ${itemAcc} — ${ending}`,
+        `${prefix} Głód zabrał ${formatPeopleAcc(deathCount)}${victimNames ? ` (${victimNames})` : ''}, ale ${discoverer} ${actionPhrase} i ${female ? 'uzyskała' : 'uzyskał'} ${itemAcc} — ${ending}`,
       );
     } else {
       const maxTemp = extractMaxTemp(droughtCrises);

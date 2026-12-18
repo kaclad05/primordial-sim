@@ -265,16 +265,26 @@ export function killAgent(
     accident: 'nieszczęśliwego wypadku',
   };
 
+  const settlementName =
+    state.settlements?.find((s) => s.id === agent.settlementId)?.name ?? 'Osada Macierzysta';
+  const timeStampNote =
+    state.dayInSeason !== undefined && state.timeString
+      ? ` (Dzień ${state.dayInSeason}, ${state.timeString}, ${settlementName})`
+      : ` (${settlementName})`;
+
   emitEvent(
     'death',
     cause === 'conflict' ? 4 : 3,
     [agent.id],
     [agent.name],
-    `${agent.name} umiera w wieku ${Math.floor(agent.age)} lat z powodu ${causeLabelPl[cause]}.`,
+    `${agent.name} (wiek ${Math.floor(agent.age)} l.) umiera z powodu ${causeLabelPl[cause]}${timeStampNote}.`,
     {
       causeOfDeath: cause,
       victimName: agent.name,
       populationAlive: aliveAfterDeath.length,
+      settlementName,
+      dayInSeason: state.dayInSeason,
+      timeString: state.timeString,
     },
   );
 

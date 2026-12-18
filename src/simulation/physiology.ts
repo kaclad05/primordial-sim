@@ -51,11 +51,15 @@ export function applyAgentPhysiologyAndAging(
     if (agent.status !== 'alive') continue;
     const action = plans[i]!.action;
 
+    const envEnergyDrain = balance.ticksPerSeason > 20 ? 0.08 : 4;
     let hungerDelta = balance.baseHungerGainPerTick;
     if (action === 'hunt' || action === 'mine') {
       hungerDelta += balance.activeHungerBonus;
     } else if (action === 'rest') {
-      hungerDelta = Math.max(1, hungerDelta - balance.restingHungerReduction);
+      hungerDelta = Math.max(
+        balance.baseHungerGainPerTick * 0.25,
+        hungerDelta - balance.restingHungerReduction,
+      );
     }
     agent.hunger = Math.min(100, Math.max(0, agent.hunger + hungerDelta));
     if (
@@ -63,7 +67,7 @@ export function applyAgentPhysiologyAndAging(
       (action === 'hunt' || action === 'mine' || action === 'forage') &&
       !agent.inventory.some((item) => item.traits.includes('lighting'))
     ) {
-      agent.energy = Math.max(0, agent.energy - 4);
+      agent.energy = Math.max(0, agent.energy - envEnergyDrain);
     }
 
     if (state.temperature < balance.comfortTemperature) {
@@ -94,7 +98,7 @@ export function applyAgentPhysiologyAndAging(
     } else {
       agent.warmth = Math.min(100, agent.warmth + balance.warmthRecoveryWarmTemp);
       if (state.weather === 'heatwave' && state.temperature >= 32) {
-        agent.energy = Math.max(0, agent.energy - 4);
+        agent.energy = Math.max(0, agent.energy - envEnergyDrain);
       }
     }
 

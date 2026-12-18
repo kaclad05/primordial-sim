@@ -293,6 +293,7 @@ th { color: var(--ink-muted); font-weight: 700; }
 .tech-node { background: #fffaf0; border: 1.5px solid var(--border-parchment); border-radius: 8px; padding: 7px 9px; cursor: pointer; transition: 0.15s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
 .tech-node:hover, .tech-node.selected { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(200, 155, 60, 0.35); transform: translateY(-1px); }
 .tech-node.lost { opacity: 0.68; border-style: dashed; border-color: var(--danger); }
+.tech-node.locked { opacity: 0.56; border-style: dashed; border-color: var(--ink-muted); background: rgba(243, 231, 207, 0.55); }
 .tech-node-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .tech-node-name { font-weight: 700; font-size: 0.82rem; color: var(--ink); }
 .tech-node-inputs { font-size: 0.7rem; color: var(--ink-muted); margin-top: 2px; }

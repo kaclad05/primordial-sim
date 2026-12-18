@@ -195,6 +195,28 @@
     svg.innerHTML = paths.join('');
   }
 
+  const TECH_ROADMAP = [
+    { itemId: 'tinder', pl: 'Hubka', en: 'Tinder', tier: 1, action: 'rub', inputIds: [] },
+    { itemId: 'fire', pl: 'Ogień', en: 'Fire', tier: 1, action: 'rub', inputIds: ['tinder'] },
+    { itemId: 'flint_blade', pl: 'Krzemienne ostrze', en: 'Flint Blade', tier: 1, action: 'strike', inputIds: [] },
+    { itemId: 'stone_axe', pl: 'Kamienna siekiera', en: 'Stone Axe', tier: 1, action: 'bind', inputIds: ['flint_blade'] },
+    { itemId: 'shelter_structure', pl: 'Schronienie', en: 'Shelter', tier: 1, action: 'bind', inputIds: [] },
+    { itemId: 'shaped_clay', pl: 'Uformowana glina', en: 'Shaped Clay', tier: 2, action: 'rub', inputIds: [] },
+    { itemId: 'ceramic_vessel', pl: 'Naczynie ceramiczne', en: 'Ceramic Vessel', tier: 2, action: 'heat', inputIds: ['shaped_clay'], requiresFire: true },
+    { itemId: 'kiln_furnace', pl: 'Piec hutniczy', en: 'Kiln Furnace', tier: 2, action: 'heat', inputIds: ['ceramic_vessel'], requiresFire: true },
+    { itemId: 'stone_building', pl: 'Kamienna budowla', en: 'Stone Building', tier: 2, action: 'bind', inputIds: [] },
+    { itemId: 'copper_ingot', pl: 'Miedź', en: 'Copper Ingot', tier: 3, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
+    { itemId: 'tin_ingot', pl: 'Cyna', en: 'Tin Ingot', tier: 3, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
+    { itemId: 'bronze_ingot', pl: 'Brąz', en: 'Bronze Ingot', tier: 3, action: 'smelt', inputIds: ['copper_ingot', 'tin_ingot'], requiresKiln: true },
+    { itemId: 'clay_tablet', pl: 'Tabliczka gliniana', en: 'Clay Tablet', tier: 3, action: 'strike', inputIds: ['shaped_clay'] },
+    { itemId: 'leather_scroll', pl: 'Skórzany zwój', en: 'Leather Scroll', tier: 3, action: 'bind', inputIds: ['clay_tablet'] },
+    { itemId: 'iron_bloom', pl: 'Żelazo dymarskie', en: 'Iron Bloom', tier: 4, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
+    { itemId: 'granary_structure', pl: 'Spichlerz', en: 'Granary', tier: 4, action: 'bind', inputIds: ['stone_building'] },
+    { itemId: 'wheeled_cart', pl: 'Wóz kołowy', en: 'Wheeled Cart', tier: 4, action: 'bind', inputIds: [] },
+    { itemId: 'steel_ingot', pl: 'Stal', en: 'Steel Ingot', tier: 5, action: 'smelt', inputIds: ['iron_bloom'], requiresKiln: true },
+    { itemId: 'glass_vessel', pl: 'Szkło', en: 'Glass Vessel', tier: 5, action: 'smelt', inputIds: ['kiln_furnace'], requiresKiln: true },
+  ];
+
   function renderTechTree(el, discoveries, isEn) {
     const viewToggle = `
       <div class="codex-header">
@@ -202,7 +224,7 @@
           <button type="button" class="chip-btn ${codexView === 'tree' ? 'active' : ''}" id="codexTreeBtn">🌳 ${isEn ? 'Tech Tree' : 'Drzewko Technologii'}</button>
           <button type="button" class="chip-btn ${codexView === 'table' ? 'active' : ''}" id="codexTableBtn">📋 ${isEn ? 'Table' : 'Tabela'}</button>
         </div>
-        <span class="badge tier">${discoveries.length} ${isEn ? 'discoveries' : 'odkryć'}</span>
+        <span class="badge tier">${discoveries.length} ${isEn ? 'discovered (Tier 1–5)' : 'odkrytych (Epoki T1–T5)'}</span>
       </div>
     `;
 
@@ -229,9 +251,25 @@
       for (const d of discoveries) {
         if (!seen.has(d.itemId)) { seen.add(d.itemId); unique.push(d); }
       }
+      for (const m of TECH_ROADMAP) {
+        if (!seen.has(m.itemId)) {
+          seen.add(m.itemId);
+          unique.push({
+            itemId: m.itemId,
+            itemName: isEn ? m.en : m.pl,
+            tier: m.tier,
+            action: m.action,
+            inputIds: m.inputIds,
+            inputNames: [],
+            requiresFire: Boolean(m.requiresFire),
+            requiresKiln: Boolean(m.requiresKiln),
+            locked: true,
+          });
+        }
+      }
       const { edges } = buildTechEdges(unique);
-      const maxTier = Math.max(2, ...unique.map((d) => d.tier));
-      const columnsHtml = TIER_META.filter((t) => t.tier <= maxTier).map((t) => {
+      const minTier = unique.some((d) => d.tier === 0) ? 0 : 1;
+      const columnsHtml = TIER_META.filter((t) => t.tier >= minTier && t.tier <= 5).map((t) => {
         const nodes = unique.filter((d) => d.tier === t.tier);
         return `
           <div class="tech-tier-col">
@@ -242,17 +280,18 @@
                 const inputsText = (d.inputNames || []).join(' + ');
                 const heatBadge = d.requiresKiln ? ' 🏺' : d.requiresFire ? ' 🔥' : '';
                 const selected = selectedTechId === d.itemId ? 'selected' : '';
-                const statusCls = d.isCurrentlyKnown ? 'known' : 'lost';
+                const statusCls = d.locked ? 'locked' : d.isCurrentlyKnown ? 'known' : 'lost';
                 return `
                   <div class="tech-node ${statusCls} ${selected}" data-tech-id="${escapeHtml(d.itemId)}">
                     <div class="tech-node-top">
-                      <span class="tech-node-name">${escapeHtml(d.itemName)}</span>
+                      <span class="tech-node-name">${d.locked ? '🔒 ' : ''}${escapeHtml(d.itemName)}</span>
                       <span class="tech-node-act" title="${isEn ? act.en : act.pl}">${act.icon}${heatBadge}</span>
                     </div>
                     ${inputsText ? `<div class="tech-node-inputs">${escapeHtml(inputsText)}</div>` : ''}
                     <div class="tech-node-meta">
-                      <span>${isEn ? 'Yr' : 'Rok'} ${d.firstDiscoveredYear}</span>
-                      <span>${escapeHtml(d.firstDiscovererName)}</span>
+                      ${d.locked
+                        ? `<span>${isEn ? 'Undiscovered' : 'Nieodkryta'}</span><span>T${d.tier}</span>`
+                        : `<span>${isEn ? 'Yr' : 'Rok'} ${d.firstDiscoveredYear}</span><span>${escapeHtml(d.firstDiscovererName)}</span>`}
                     </div>
                   </div>
                 `;

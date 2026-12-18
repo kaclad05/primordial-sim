@@ -157,7 +157,40 @@ export class UiSessionManager {
     const state = session.getState();
     const summary = session.getSummary();
     const progress = session.getEpochProgress();
-    const chronicleLines = formatChronicle(state.events, locale);
+    const seasonNamesPl: Record<string, string> = {
+      spring: 'Wiosna',
+      summer: 'Lato',
+      autumn: 'Jesień',
+      winter: 'Zima',
+    };
+    const seasonNamesEn: Record<string, string> = {
+      spring: 'Spring',
+      summer: 'Summer',
+      autumn: 'Autumn',
+      winter: 'Winter',
+    };
+    const chronicleLines =
+      state.dayInSeason !== undefined
+        ? state.events.map((e) => {
+            const sLabel =
+              locale === 'en'
+                ? seasonNamesEn[e.timestamp.season] ?? e.timestamp.season
+                : seasonNamesPl[e.timestamp.season] ?? e.timestamp.season;
+            const day = typeof e.metadata?.dayInSeason === 'number' ? e.metadata.dayInSeason : 1;
+            const time = typeof e.metadata?.timeString === 'string' ? e.metadata.timeString : '';
+            const place =
+              typeof e.metadata?.settlementName === 'string' ? e.metadata.settlementName : '';
+            const stamp = [
+              `${locale === 'en' ? 'Yr' : 'Rok'} ${e.timestamp.year}`,
+              sLabel,
+              `${locale === 'en' ? 'Day' : 'Dz'} ${day}${time ? ` ${time}` : ''}`,
+              place,
+            ]
+              .filter(Boolean)
+              .join(', ');
+            return `[${stamp}] ${e.description}`;
+          })
+        : formatChronicle(state.events, locale);
     const dramaScore = scoreDramaticInterest(session.toSimulationResult());
 
     const deathsSummary = (Object.keys(summary.deathsByCause) as CauseOfDeath[]).map((cause) => ({
