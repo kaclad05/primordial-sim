@@ -193,10 +193,11 @@ export class SimulationEngine {
             this.balance,
             cache,
             emitEvent,
+            trackers,
           );
 
           if (mode === 'world' && tickInSeason === 1) {
-            stepWorldMapAndSettlements(state, rng, this.balance, emitEvent);
+            stepWorldMapAndSettlements(state, rng, this.balance, emitEvent, trackers);
           }
 
           // Plan decisions (identifying cooperative hunting bands) using indexed array
@@ -338,6 +339,10 @@ export class SimulationEngine {
       archivedTechnologiesCount: trackers.archivedTechnologiesCount,
       winterRitualsCount: trackers.winterRitualsCount,
       schismsCount: trackers.schismsCount,
+      epidemicsCount: trackers.epidemicsCount,
+      treatiesCount: trackers.treatiesCount,
+      conquestsCount: trackers.conquestsCount,
+      diffusedTechnologiesCount: trackers.diffusedTechnologiesCount,
       settlementsFoundedCount: state.settlements ? state.settlements.length : undefined,
       activeSettlementsCount: state.settlements
         ? state.settlements.filter((s) => !s.isAbandoned).length

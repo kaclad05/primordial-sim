@@ -340,11 +340,19 @@ export function formatSeasonNarrative(
     lines.push(formatBirthLine(prefix, year, season, births));
   }
 
-  // 11. Kamienie milowe
+  // 11. Kamienie milowe, epidemie i geopolityka
   for (const e of seasonEvents) {
-    if (consumedIds.has(e.id) || e.type !== 'milestone') continue;
-    consumedIds.add(e.id);
-    lines.push(`${prefix} ${ensureSentenceEnd(e.description)}`);
+    if (consumedIds.has(e.id)) continue;
+    if (
+      e.type === 'milestone' ||
+      e.type === 'epidemic' ||
+      e.type === 'diplomacy' ||
+      e.type === 'conquest' ||
+      e.type === 'tech_diffusion'
+    ) {
+      consumedIds.add(e.id);
+      lines.push(`${prefix} ${ensureSentenceEnd(e.description)}`);
+    }
   }
 
   // 12. Zagłada osady

@@ -14,6 +14,10 @@ export interface SummaryTrackers {
   archivedTechnologiesCount: number;
   winterRitualsCount: number;
   schismsCount: number;
+  epidemicsCount: number;
+  treatiesCount: number;
+  conquestsCount: number;
+  diffusedTechnologiesCount: number;
   lastSchismTick: number;
   populationMilestonesHit: Set<number>;
   yearMilestonesHit: Set<number>;
@@ -37,6 +41,10 @@ export function createSummaryTrackers(initialPop: number): SummaryTrackers {
     archivedTechnologiesCount: 0,
     winterRitualsCount: 0,
     schismsCount: 0,
+    epidemicsCount: 0,
+    treatiesCount: 0,
+    conquestsCount: 0,
+    diffusedTechnologiesCount: 0,
     lastSchismTick: -100,
     populationMilestonesHit: new Set<number>(),
     yearMilestonesHit: new Set<number>(),

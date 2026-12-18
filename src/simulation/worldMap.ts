@@ -11,6 +11,8 @@ import type {
   WorldTile,
 } from '../types';
 import type { BalanceConfig } from './config';
+import type { SummaryTrackers } from './cache';
+import { processDiplomacyAndTrade } from './diplomacy';
 import { SeededRNG } from './rng';
 import { addStock, consumeStock } from './world';
 
@@ -206,6 +208,7 @@ export function stepWorldMapAndSettlements(
     description: string,
     metadata?: ChronicleEventMetadata,
   ) => void,
+  trackers?: SummaryTrackers,
 ): void {
   if (!state.map || !state.settlements || state.settlements.length === 0) return;
 
@@ -316,76 +319,15 @@ export function stepWorldMapAndSettlements(
     }
   }
 
-  // 3. Handel i wymiana między osadami (raz na sezon, jeśli nie trwa zamieć)
-  if (state.weather !== 'blizzard' && activeSettlements.length >= 2 && rng.chance(0.4)) {
-    const partner = rng.pick(activeSettlements.slice(1));
-    const rel = main.relations[partner.id] ?? 0;
-
-    if (rel >= -10) {
-      // Wymiana nadwyżek: np. drewno/jagody za rudy/ziarno
-      const partnerHasOre = (partner.biome.stocks['copper_ore'] ?? 0) >= 2 || (partner.biome.stocks['tin_ore'] ?? 0) >= 2;
-      const mainHasWoodOrFood = (state.biome.stocks['wood'] ?? 0) >= 8 || (state.biome.stocks['berries'] ?? 0) >= 8;
-
-      const cartBonus = Math.min(3, cartCount);
-      if (partnerHasOre && mainHasWoodOrFood) {
-        const oreId = (partner.biome.stocks['copper_ore'] ?? 0) >= 2 ? 'copper_ore' : 'tin_ore';
-        const oreAmount = Math.min(partner.biome.stocks[oreId] ?? 0, 2 + cartBonus);
-        consumeStock({ ...state, biome: partner.biome }, oreId, oreAmount);
-        addStock(state, oreId, oreAmount, config);
-
-        if ((state.biome.stocks['wood'] ?? 0) >= 8) {
-          const woodAmount = Math.min(state.biome.stocks['wood'] ?? 0, 4 + cartBonus * 2);
-          consumeStock(state, 'wood', woodAmount);
-          addStock({ ...state, biome: partner.biome }, 'wood', woodAmount, config);
-        } else {
-          const berryAmount = Math.min(state.biome.stocks['berries'] ?? 0, 4 + cartBonus * 2);
-          consumeStock(state, 'berries', berryAmount);
-          addStock({ ...state, biome: partner.biome }, 'berries', berryAmount, config);
-        }
-
-        main.relations[partner.id] = Math.min(100, rel + 6);
-        partner.relations[main.id] = Math.min(100, rel + 6);
-
-        const cartNote = cartCount > 0 ? ' (wóz kołowy)' : '';
-        emitEvent(
-          'trade',
-          3,
-          [],
-          [],
-          `Karawana z osady ${partner.name} wymieniła zapasy z ${main.name} (${oreAmount} szt. rudy za drewno i żywność)${cartNote}.`,
-          { populationAlive: aliveAgents.length },
-        );
-      } else if ((partner.biome.stocks['wild_grain'] ?? 0) >= 3 && (state.biome.stocks['sharp_stone'] ?? 0) >= 4) {
-        const grainAmount = Math.min(partner.biome.stocks['wild_grain'] ?? 0, 3 + cartBonus);
-        const stoneAmount = Math.min(state.biome.stocks['sharp_stone'] ?? 0, 2 + cartBonus);
-        consumeStock({ ...state, biome: partner.biome }, 'wild_grain', grainAmount);
-        addStock(state, 'wild_grain', grainAmount, config);
-        consumeStock(state, 'sharp_stone', stoneAmount);
-        addStock({ ...state, biome: partner.biome }, 'sharp_stone', stoneAmount, config);
-
-        main.relations[partner.id] = Math.min(100, rel + 5);
-        partner.relations[main.id] = Math.min(100, rel + 5);
-
-        emitEvent(
-          'trade',
-          3,
-          [],
-          [],
-          `Osady ${main.name} i ${partner.name} zawarły wymianę handlową (ziarno za krzemień i kamień).`,
-          { populationAlive: aliveAgents.length },
-        );
-      }
-    } else if (rel < -25 && rng.chance(0.25)) {
-      // Najazd przy wrogich relacjach
-      main.relations[partner.id] = Math.max(-100, rel - 5);
-      emitEvent(
-        'raid',
-        4,
-        [],
-        [],
-        `Napięcie między ${main.name} a ${partner.name} przerodziło się w graniczny najazd o zapasy.`,
-        { populationAlive: aliveAgents.length },
-      );
-    }
-  }
+  // 3. Geopolityka, stałe szlaki handlowe, trybuty, podboje i rzadka dyfuzja wiedzy
+  processDiplomacyAndTrade(
+    state,
+    main,
+    activeSettlements,
+    aliveAgents,
+    rng,
+    config,
+    emitEvent,
+    trackers,
+  );
 }

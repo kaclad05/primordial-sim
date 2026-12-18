@@ -151,14 +151,17 @@ export function formatChronicleMarkdown(result: SimulationResult): string {
   sections.push(`| Rok odkrycia żelaza | ${formatMilestoneYear(summary.ironDiscoveredYear)} |`);
   sections.push(`| Utracone technologie | ${summary.technologiesLostCount} |`);
   sections.push(`| Ponownie odkryte technologie | ${summary.technologiesRediscoveredCount} |`);
-  if ((summary.archivedTechnologiesCount ?? 0) > 0) {
-    sections.push(`| Zapisy w archiwum | ${summary.archivedTechnologiesCount} |`);
-  }
-  if ((summary.winterRitualsCount ?? 0) > 0) {
-    sections.push(`| Zimowe rytuały przy palenisku | ${summary.winterRitualsCount} |`);
-  }
-  if ((summary.schismsCount ?? 0) > 0) {
-    sections.push(`| Rozłamy plemienne | ${summary.schismsCount} |`);
+  const optionalStats: Array<[string, number | undefined]> = [
+    ['Zapisy w archiwum', summary.archivedTechnologiesCount],
+    ['Zimowe rytuały przy palenisku', summary.winterRitualsCount],
+    ['Rozłamy plemienne', summary.schismsCount],
+    ['Epidemie zarazy', summary.epidemicsCount],
+    ['Traktaty i sojusze', summary.treatiesCount],
+    ['Podboje osad', summary.conquestsCount],
+    ['Dyfuzja technologii', summary.diffusedTechnologiesCount],
+  ];
+  for (const [label, val] of optionalStats) {
+    if ((val ?? 0) > 0) sections.push(`| ${label} | ${val} |`);
   }
   sections.push('');
 

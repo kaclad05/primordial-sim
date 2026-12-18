@@ -516,7 +516,7 @@ describe('SimulationEngine', () => {
     );
 
     // Verify we can also observe knowledge_lost + rediscovery across multi-year civilization runs
-    const multiRun = Array.from({ length: 12 }, (_, idx) =>
+    const multiRun = Array.from({ length: 24 }, (_, idx) =>
       runSimulation(
         { years: 40, seed: `loss-rediscover-${idx}`, initialPopulation: 5 },
         {
@@ -947,6 +947,7 @@ describe('SimulationEngine', () => {
 
     // Kiln fuel logistics: active kiln consumes coal/charcoal
     state.biome.hasKiln = true;
+    state.biome.shelterCount = 1;
     state.biome.activeFireTicks = 10;
     state.biome.communalStore = [];
     state.biome.stocks['coal'] = 3;
@@ -975,5 +976,119 @@ describe('SimulationEngine', () => {
       }
     }
     expect(state.biome.stocks['copper_ore'] ?? 0).toBeGreaterThanOrEqual(oreBefore + 4);
+  });
+
+  it('models hygiene-mitigated epidemics, gradual aging, full geopolitics, and archive-gated tech diffusion', async () => {
+    const { computeSettlementHygiene, processEpidemicsAndHealth } = await import('../epidemics');
+    const { getPhysicalAgeMultiplier } = await import('../society');
+    const { processDiplomacyAndTrade } = await import('../diplomacy');
+    const { buildMaterialCatalog, createSummaryTrackers, registerDiscoveryAndLearn } = await import('../world');
+    const { defaultCraftingEngine } = await import('../../crafting');
+
+    expect(getPhysicalAgeMultiplier(30)).toBe(1);
+    expect(getPhysicalAgeMultiplier(60)).toBeLessThan(1);
+    expect(getPhysicalAgeMultiplier(80)).toBe(0.55);
+
+    const catalog = buildMaterialCatalog(defaultCraftingEngine);
+    const rng = new SeededRNG('epidemic-diplomacy');
+    const state = new SimulationEngine({
+      years: 1,
+      seed: 'epidemic-diplomacy',
+      initialPopulation: 16,
+      mode: 'world',
+    }).run().finalState;
+    const trackers = createSummaryTrackers(16);
+    const emitEvent = (
+      type: any,
+      importance: any,
+      involvedAgents: string[],
+      involvedAgentNames: string[],
+      description: string,
+      metadata?: any,
+    ) => {
+      state.events.push({
+        id: `e-${state.events.length + 1}`,
+        timestamp: { year: state.year, season: state.season, tickInSeason: 1, totalTicks: 1 },
+        type,
+        importance,
+        involvedAgents,
+        involvedAgentNames,
+        description,
+        metadata,
+      });
+    };
+
+    // Hygiene check: stone_building + ceramic_vessel + herbal_poultice boost hygiene
+    const baseHygiene = computeSettlementHygiene(state);
+    state.biome.stoneBuildingCount = 2;
+    const poultice = defaultCraftingEngine.createBaseItem('herbs');
+    poultice.id = 'herbal_poultice';
+    const ceramic = defaultCraftingEngine.createBaseItem('clay');
+    ceramic.id = 'ceramic_vessel';
+    state.biome.communalStore.push(poultice, ceramic);
+    expect(computeSettlementHygiene(state)).toBeGreaterThan(baseHygiene);
+
+    // Epidemic trigger via external contact risk
+    state.biome.stoneBuildingCount = 0;
+    state.biome.communalStore = [];
+    state.tickInSeason = 1;
+    const alive = state.population.filter((a) => a.status === 'alive');
+    for (let i = 0; i < 12; i++) {
+      state.lastExternalContactEpidemicRisk = 0.25;
+      state.tickInSeason = 1;
+      processEpidemicsAndHealth(state, alive, rng, emitEvent, trackers);
+      if (trackers.epidemicsCount > 0) break;
+    }
+    expect(trackers.epidemicsCount).toBeGreaterThanOrEqual(1);
+    expect(state.events.some((e) => e.type === 'epidemic')).toBe(true);
+
+    // Diplomacy: non_aggression -> alliance -> rare tech_diffusion -> conquest
+    const main = state.settlements![0]!;
+    const partner = state.settlements![1]!;
+    partner.isAbandoned = false;
+    state.weather = 'clear';
+    main.relations[partner.id] = 55;
+    main.diplomacy = { [partner.id]: 'non_aggression' };
+    partner.diplomacy = { [main.id]: 'non_aggression' };
+
+    for (let i = 0; i < 15; i++) {
+      processDiplomacyAndTrade(state, main, [main, partner], alive, rng, BALANCE_CONFIG, emitEvent, trackers);
+      if (main.diplomacy[partner.id] === 'alliance') break;
+    }
+    expect(main.diplomacy[partner.id]).toBe('alliance');
+    expect(trackers.treatiesCount).toBeGreaterThanOrEqual(1);
+
+    // Archive-gated tech diffusion
+    const copperRes = defaultCraftingEngine.performAction(
+      'smelt',
+      [defaultCraftingEngine.createBaseItem('copper_ore')],
+      { availableHeat: 8 },
+    );
+    registerDiscoveryAndLearn(alive[0]!, copperRes.item!, copperRes.recipe!, [], state, catalog, trackers, emitEvent);
+    state.biome.hasWrittenRecords = true;
+    partner.biome.hasWrittenRecords = true;
+    state.biome.stocks['wood'] = 40;
+    partner.biome.stocks['copper_ore'] = 40;
+
+    for (let i = 0; i < 40; i++) {
+      processDiplomacyAndTrade(state, main, [main, partner], alive, rng, BALANCE_CONFIG, emitEvent, trackers);
+      if (trackers.diffusedTechnologiesCount > 0) break;
+    }
+    expect(trackers.diffusedTechnologiesCount).toBeGreaterThanOrEqual(1);
+    expect(state.events.some((e) => e.type === 'tech_diffusion')).toBe(true);
+
+    // Conquest & vassalization under deep hostility
+    state.highestTierReached = 3;
+    main.diplomacy[partner.id] = 'hostile';
+    partner.diplomacy[main.id] = 'hostile';
+    main.relations[partner.id] = -60;
+    partner.relations[main.id] = -60;
+    for (let i = 0; i < 40; i++) {
+      processDiplomacyAndTrade(state, main, [main, partner], alive, rng, BALANCE_CONFIG, emitEvent, trackers);
+      if (partner.vassalOfId === main.id) break;
+    }
+    expect(partner.vassalOfId).toBe(main.id);
+    expect(trackers.conquestsCount).toBeGreaterThanOrEqual(1);
+    expect(state.events.some((e) => e.type === 'conquest')).toBe(true);
   });
 });

@@ -79,6 +79,14 @@ export interface WorldTile {
   settlementId?: string;
 }
 
+export type DiplomaticStatus =
+  | 'neutral'
+  | 'non_aggression'
+  | 'alliance'
+  | 'tribute'
+  | 'vassal'
+  | 'hostile';
+
 export interface Settlement {
   id: string;
   name: string;
@@ -89,6 +97,9 @@ export interface Settlement {
   biome: BiomeResources;
   highestTierReached: TechTier;
   relations: Record<string, number>;
+  diplomacy?: Record<string, DiplomaticStatus>;
+  knownRecipes?: string[];
+  vassalOfId?: string;
   isAbandoned: boolean;
 }
 
@@ -114,6 +125,8 @@ export interface WorldState {
   highestTierReached: TechTier;
   isExtinct: boolean;
   extinctionYear?: number;
+  /** Ryzyko zawleczenia zarazy po handlu lub najeździe */
+  lastExternalContactEpidemicRisk?: number;
   /** Mapa 2D i osady w trybie świata */
   map?: WorldMap;
   settlements?: Settlement[];
@@ -148,6 +161,10 @@ export interface SimulationSummary {
   archivedTechnologiesCount?: number;
   winterRitualsCount?: number;
   schismsCount?: number;
+  epidemicsCount?: number;
+  treatiesCount?: number;
+  conquestsCount?: number;
+  diffusedTechnologiesCount?: number;
   settlementsFoundedCount?: number;
   activeSettlementsCount?: number;
 }

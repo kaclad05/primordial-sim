@@ -16,7 +16,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
 ### Faza 1: Dokończenie głębi świata
 *(Kroki 1.1 oraz 1.2 z TODO.md zostały już zlecone osobno i są pominięte na tej liście.)*
 
-- [ ] **1.3. Epidemie i dyplomacja regionalna (Punkty 4–5 z TODO.md)** (`/grill-me`)
+- [x] **1.3. Epidemie i dyplomacja regionalna (Punkty 4–5 z TODO.md)** (`/grill-me`)
   ```text
   Zaimplementuj Punkty 4 i 5 z TODO.md: choroby zakaźne zależne od zagęszczenia i higieny oraz stałe szlaki handlowe z dyfuzją technologii między osadami i sojuszami.
   Zachowaj wszystkie zasady z AGENTS.md i uruchom pełną weryfikację. /grill-me

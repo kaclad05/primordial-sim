@@ -88,6 +88,14 @@ export function inheritAgentItems(
 /**
  * Obsługuje sezonowe wybuchy chorób, ich przebieg oraz leczenie ziołami przez zielarzy.
  */
+import { processEpidemicsAndHealth } from './epidemics';
+import type { SummaryTrackers } from './cache';
+
+export function getPhysicalAgeMultiplier(age: number): number {
+  if (age < 48) return 1.0;
+  return Math.max(0.55, 1.0 - (age - 48) * 0.025);
+}
+
 export function processHealthAndDiseases(
   state: WorldState,
   aliveAgents: Agent[],
@@ -102,80 +110,9 @@ export function processHealthAndDiseases(
     description: string,
     metadata?: ChronicleEventMetadata,
   ) => void,
+  trackers?: SummaryTrackers,
 ): void {
-  if (aliveAgents.length === 0) return;
-
-  // Zbieranie dzikich ziół w ciepłych porach roku
-  if (state.season !== 'winter' && state.tickInSeason === 1 && rng.chance(0.45)) {
-    state.biome.stocks['herbs'] = Math.min(20, (state.biome.stocks['herbs'] ?? 0) + rng.int(1, 2));
-  }
-
-  // Ryzyko choroby (od 3. roku, wyższe zimą i w zatłoczeniu, niższe przy kamiennych budowlach i zielarzach)
-  const stoneMitigation = Math.min(0.5, (state.biome.stoneBuildingCount ?? 0) * 0.15);
-  const crowdFactor = aliveAgents.length > 14 ? 1.4 : 1.0;
-  const winterFactor = state.season === 'winter' || state.weather === 'rain' ? 1.4 : 0.7;
-  const outbreakChance =
-    state.year >= 3 ? 0.008 * crowdFactor * winterFactor * (1 - stoneMitigation) : 0;
-
-  if (outbreakChance > 0 && state.tickInSeason === 1 && rng.chance(outbreakChance)) {
-    const healthy = aliveAgents.filter((a) => !a.isSick);
-    if (healthy.length > 0) {
-      const patient = rng.pick(healthy);
-      patient.isSick = true;
-      patient.diseaseTicks = 1;
-      emitEvent(
-        'disease',
-        3,
-        [patient.id],
-        [patient.name],
-        `${patient.name} zapadł na gorączkę w osadzie.`,
-        { populationAlive: aliveAgents.length },
-      );
-    }
-  }
-
-  const sickAgents = aliveAgents.filter((a) => a.isSick);
-  if (sickAgents.length === 0) return;
-
-  // Próba leczenia przez zielarza lub mentora przy użyciu ziół
-  const herbsAvailable = state.biome.stocks['herbs'] ?? 0;
-  const healer =
-    aliveAgents.find((a) => !a.isSick && a.role === 'herbalist') ??
-    aliveAgents.find((a) => !a.isSick && (a.traits.includes('mentor') || a.traits.includes('cooperative')));
-
-  for (const patient of sickAgents) {
-    patient.diseaseTicks = (patient.diseaseTicks ?? 0) + 1;
-
-    if (healer && herbsAvailable > 0 && rng.chance(0.65)) {
-      state.biome.stocks['herbs'] = Math.max(0, (state.biome.stocks['herbs'] ?? 0) - 1);
-      patient.isSick = false;
-      patient.diseaseTicks = 0;
-      patient.health = Math.min(100, patient.health + 15);
-      const exp = ensureAgentExperience(healer);
-      exp.healing += 2;
-      updateAgentRole(healer);
-
-      emitEvent(
-        'healing',
-        2,
-        [healer.id, patient.id],
-        [healer.name, patient.name],
-        `${healer.name} sporządził napar z ziół i wyleczył ${patient.name} z choroby.`,
-        { populationAlive: aliveAgents.length },
-      );
-      continue;
-    }
-
-    // Przebieg choroby: spadek zdrowia i energii, z szansą na naturalne wyzdrowienie
-    patient.health = Math.max(1, patient.health - (patient.traits.includes('resilient') ? 3 : 6));
-    patient.energy = Math.max(0, patient.energy - 8);
-
-    const recoveryChance = patient.traits.includes('resilient') ? 0.35 : 0.22;
-    if ((patient.diseaseTicks ?? 0) >= 4 || rng.chance(recoveryChance)) {
-      patient.isSick = false;
-      patient.diseaseTicks = 0;
-    }
-  }
+  processEpidemicsAndHealth(state, aliveAgents, rng, emitEvent, trackers);
 }
 
 /**
@@ -209,8 +146,16 @@ export function processMasterApprenticeSystem(
   if (masters.length === 0) return;
 
   masters.sort((a, b) => {
-    const aScore = (a.role === 'elder' ? 10 : 0) + (a.traits.includes('mentor') ? 6 : 0) + a.knownRecipes.length;
-    const bScore = (b.role === 'elder' ? 10 : 0) + (b.traits.includes('mentor') ? 6 : 0) + b.knownRecipes.length;
+    const aScore =
+      (a.age >= 48 ? 8 : 0) +
+      (a.role === 'elder' ? 10 : 0) +
+      (a.traits.includes('mentor') ? 6 : 0) +
+      a.knownRecipes.length;
+    const bScore =
+      (b.age >= 48 ? 8 : 0) +
+      (b.role === 'elder' ? 10 : 0) +
+      (b.traits.includes('mentor') ? 6 : 0) +
+      b.knownRecipes.length;
     return bScore - aScore;
   });
 
@@ -236,8 +181,10 @@ export function processMasterApprenticeSystem(
     const teachable = master.knownRecipes.filter((r) => !apprentice.knownRecipes.includes(r));
     if (teachable.length === 0) continue;
 
-    const baseTeach = master.traits.includes('mentor') || master.role === 'elder' ? 0.65 : 0.45;
-    const teachChance = Math.min(0.85, baseTeach * transmissionScale);
+    const elderBonus = master.age >= 48 ? 0.15 : 0;
+    const baseTeach =
+      (master.traits.includes('mentor') || master.role === 'elder' ? 0.65 : 0.45) + elderBonus;
+    const teachChance = Math.min(0.9, baseTeach * transmissionScale);
     if (!rng.chance(teachChance)) continue;
 
     // Prefer teaching rarer / higher-tier recipes known by fewest villagers
@@ -250,7 +197,7 @@ export function processMasterApprenticeSystem(
     const taughtRecipeId = teachable[0]!;
     apprentice.knownRecipes.push(taughtRecipeId);
     const exp = ensureAgentExperience(apprentice);
-    exp.crafting += 1;
+    exp.crafting += master.age >= 48 ? 2 : 1;
     updateAgentRole(apprentice);
 
     master.relationships[apprentice.id] = Math.min(100, (master.relationships[apprentice.id] ?? 0) + 5);

@@ -43,17 +43,17 @@ Wszystkie poniższe systemy muszą spełniać zasady z [AGENTS.md](file:///home/
 ---
 
 ## 4. Epidemie, higiena i medycyna
-- [ ] **Zagęszczenie populacji a choroby zakaźne**:
+- [x] **Zagęszczenie populacji a choroby zakaźne**:
   - Wyższe ryzyko epidemii w dużych osadach (Tier 3–5, >20 mieszkańców) oraz przenoszenie chorób przez handel i najazdy.
   - Ochronny wpływ `herbal_poultice`, `herbal_tea`, gotowania w `ceramic_vessel` oraz lepszych warunków bytowych w `stone_building`.
-- [ ] **Starzenie i kontuzje**:
+- [x] **Starzenie i kontuzje**:
   - Stopniowy spadek sprawności fizycznej w podeszłym wieku zamiast nagłej śmierci, przejście starszyzny do ról doradczych/nauczania.
 
 ---
 
 ## 5. Dyplomacja, szlaki handlowe i dyfuzja wiedzy (`world` mode)
-- [ ] **Specjalizacja regionalna i stałe szlaki handlowe**:
+- [x] **Specjalizacja regionalna i stałe szlaki handlowe**:
   - Wymiana surowców między biomami (góry z rudami ↔ doliny z ziarnem i gliną) z wykorzystaniem `wheeled_cart`.
   - Dyfuzja technologii: kupcy mogą przenosić odkryte receptury między odległymi osadami.
-- [ ] **Długofalowa dyplomacja**:
+- [x] **Długofalowa dyplomacja**:
   - Sojusze, trybuty, pakty o nieagresji oraz podboje między rodami i osadami.

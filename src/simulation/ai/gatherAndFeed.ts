@@ -1,6 +1,6 @@
 import type { Agent } from '../../types';
 import { addStock, consumeStock, degradeTool, killAgent } from '../world';
-import { ensureAgentExperience, updateAgentRole } from '../society';
+import { ensureAgentExperience, getPhysicalAgeMultiplier, updateAgentRole } from '../society';
 import { type SimulationContext, getBestToolCached } from './types';
 
 export function executeGatherActions(
@@ -135,6 +135,7 @@ export function executeGatherActions(
         successChance *= Math.max(0.4, wildlifeFactor + 0.3);
       }
       if (agent.energy < 20) successChance *= 0.7;
+      successChance *= getPhysicalAgeMultiplier(agent.age);
       successChance = Math.min(0.95, Math.max(0.1, successChance));
 
       if (rng.chance(successChance)) {
@@ -233,7 +234,8 @@ export function executeGatherActions(
       agent.energy = Math.max(0, agent.energy - 15);
       const tool = getBestToolCached(agent, state, cache, 'mining');
       const mineEff = tool ? tool.score : 1;
-      const yieldAmt = config.mineBaseYield + Math.floor((mineEff - 1) * 1.4);
+      const baseYield = config.mineBaseYield + Math.floor((mineEff - 1) * 1.4);
+      const yieldAmt = Math.max(1, Math.round(baseYield * getPhysicalAgeMultiplier(agent.age)));
 
       const clayW = catalog.clayIds.length * 36;
       const coalW = catalog.coalIds.length * 24;
