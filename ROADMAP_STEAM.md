@@ -110,7 +110,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
   Przygotuj flagę builda STEAM_DEMO (np. limit do 100 lat lub do Epoki Brązu z ekranem podsumowania i przyciskiem „Dodaj do listy życzeń na Steam”), dodaj obsługę raportowania błędów lokalnie do pliku logów oraz zoptymalizuj wydajność renderowania i symulacji tak, aby przy 50+ osadnikach i 4x prędkości gra trzymała stałe 60 FPS.
   ```
 
-- [ ] **7.2. Audyt jakości przed publikacją**
+- [x] **7.2. Audyt jakości przed publikacją**
   ```text
   Przeprowadź pełny audyt gry przed wrzuceniem buildu na Steam: sprawdź wszystkie teksty PL i EN pod kątem literówek, przetestuj Save/Load między wersjami, sprawdź obsługę różnych rozdzielczości (1280×720, 1920×1080, 2560×1440), uruchom npm run typecheck, npm test, npm run benchmark oraz zbuduj produkcyjną paczkę instalacyjną.
   ```
