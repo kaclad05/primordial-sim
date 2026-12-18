@@ -33,7 +33,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
   Przeprowadź ze mną wywiad, zanim napiszesz kod. /grill-me
   ```
 
-- [ ] **2.2. Implementacja interaktywnej pętli (pauza, tempo, decyzje gracza)**
+- [x] **2.2. Implementacja interaktywnej pętli (pauza, tempo, decyzje gracza)**
   ```text
   Przerób SimulationEngine tak, aby działał w trybie gry turowej/pauzowalnej w czasie rzeczywistym (pauza, 1x, 2x, 4x, pauza na ważnych dylematach).
   Dodaj możliwość wydawania dyrektyw dla osady (np. nacisk na żywność / opał / eksperymenty / migrację / handel) oraz kolejkę interaktywnych wydarzeń wymagających decyzji gracza, bez łamania determinizmu dla zadanego seeda i bez psucia trybu CLI/benchmarku.

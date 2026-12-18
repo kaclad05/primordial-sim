@@ -36,6 +36,7 @@ export type ChronicleEventType =
   | 'raid'
   | 'settlement_founded'
   | 'domestication'
+  | 'dilemma'
   | 'extinction';
 
 export interface SimulationTimestamp {

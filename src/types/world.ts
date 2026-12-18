@@ -1,6 +1,7 @@
 import type { Agent, CauseOfDeath } from './agent';
 import type { ChronicleEvent, Season } from './chronicle';
 import type { Recipe } from './crafting';
+import type { PendingDilemma, SettlementDirectives } from './gameplay';
 import type { Item, TechTier } from './material';
 
 export type WeatherType = 'clear' | 'rain' | 'heatwave' | 'frost' | 'blizzard' | 'drought';
@@ -130,6 +131,14 @@ export interface WorldState {
   /** Mapa 2D i osady w trybie świata */
   map?: WorldMap;
   settlements?: Settlement[];
+  /** Dyrektywy gracza dla poszczególnych osad rodu */
+  directivesBySettlement?: Record<string, SettlementDirectives>;
+  /** Kolejka dylematów oczekujących na decyzję gracza */
+  pendingDilemmas?: PendingDilemma[];
+  /** Ostatni rok wyzwolenia każdego dylematu (definitionId -> year) */
+  dilemmaCooldowns?: Record<string, number>;
+  /** Tymczasowy bonus do badań/eksperymentów z dylematów (w tickach) */
+  researchBoostTicks?: number;
 }
 
 export type SimulationMode = 'world' | 'classic';

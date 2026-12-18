@@ -1,4 +1,8 @@
 import type { Agent, DiscoveryRecord } from '../../types';
+import {
+  applyDirectivesToCraftNeedScore,
+  applyDirectivesToScores,
+} from '../directivesSupport';
 import { findDamagedToolForSharpening, hasWhetstoneAvailable } from '../world';
 import { countToolsAtOrAboveTierCached, hasAnyFoodAvailable, hasInputsAvailableFast } from './inputs';
 import {
@@ -114,7 +118,7 @@ export function evaluateBestKnownCraft(
     const { recipe } = record;
     if (recipe.requiredHeat > availableHeat) continue;
 
-    const needScore = scoreKnownRecipeNeed(
+    const rawNeedScore = scoreKnownRecipeNeed(
       record,
       agent,
       aliveCount,
@@ -126,6 +130,8 @@ export function evaluateBestKnownCraft(
       shelterTarget,
       ctx,
     );
+    const role = ctx.catalog.getItemRoleById(record.itemId);
+    const needScore = applyDirectivesToCraftNeedScore(rawNeedScore, role, state, agent);
     if (needScore <= 0 || (best && needScore <= best.needScore)) continue;
     if (!hasInputsAvailableFast(recipe.inputIds, agent, state, cache)) continue;
 
@@ -308,6 +314,20 @@ export function planAgentDecision(
       experimentScore = Math.max(0, es);
     }
   }
+
+  const directiveScores = {
+    forageScore,
+    huntScore,
+    mineScore,
+    craftScore,
+    experimentScore,
+  };
+  applyDirectivesToScores(state, agent, directiveScores);
+  forageScore = directiveScores.forageScore;
+  huntScore = directiveScores.huntScore;
+  mineScore = directiveScores.mineScore;
+  craftScore = directiveScores.craftScore;
+  experimentScore = directiveScores.experimentScore;
 
   let bestAction: AgentAction = 'forage';
   let bestScore = Number.NEGATIVE_INFINITY;
