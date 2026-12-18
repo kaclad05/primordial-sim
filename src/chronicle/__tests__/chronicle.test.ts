@@ -689,5 +689,98 @@ describe('dodatkowe typy zdarzeń i runCli', () => {
     const errCode = await runCli(['--speed', 'niepoprawny']);
     expect(errCode).toBe(1);
   });
+
+  it('narrator i markdown obsługują archiwa, zimowe rytuały i rozłamy plemienne', () => {
+    const events: ChronicleEvent[] = [
+      makeEvent({
+        id: 'arch-1',
+        year: 12,
+        season: 'autumn',
+        type: 'archive_recorded',
+        importance: 3,
+        involvedAgents: ['a1'],
+        involvedAgentNames: ['Dobrawa'],
+        description: 'Zapis na tabliczce.',
+        metadata: {
+          itemId: 'bronze_ingot',
+          itemNamePl: 'brąz',
+          mediumItemId: 'clay_tablet',
+          mediumNamePl: 'gliniana tabliczka',
+        },
+      }),
+      makeEvent({
+        id: 'pres-1',
+        year: 15,
+        season: 'winter',
+        type: 'knowledge_preserved',
+        importance: 4,
+        involvedAgents: ['a1'],
+        involvedAgentNames: ['Dobrawa'],
+        description: 'Ocalona wiedza.',
+        metadata: {
+          itemId: 'bronze_ingot',
+          itemNamePl: 'brąz',
+          mediumItemId: 'clay_tablet',
+          mediumNamePl: 'gliniana tabliczka',
+        },
+      }),
+      makeEvent({
+        id: 'rit-1',
+        year: 15,
+        season: 'winter',
+        type: 'winter_ritual',
+        importance: 3,
+        description: 'Zimowa uczta.',
+        metadata: { ritualKind: 'feast', populationAlive: 8 },
+      }),
+      makeEvent({
+        id: 'sch-1',
+        year: 18,
+        season: 'spring',
+        type: 'schism',
+        importance: 4,
+        involvedAgents: ['a2', 'a3'],
+        involvedAgentNames: ['Gniewomir', 'Boruta'],
+        description: 'Rozłam.',
+        metadata: { departedCount: 2, populationAlive: 6 },
+      }),
+    ];
+
+    const lines = formatChronicle(events);
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toContain('glinianej tabliczce');
+    expect(lines[1]).toContain('ocalił wiedzę');
+    expect(lines[2]).toMatch(/ucztę|ogniska/);
+    expect(lines[3]).toContain('rozłamu');
+    expect(lines[3]).toContain('Gniewomir i Boruta');
+
+    const md = formatChronicleMarkdown({
+      finalState: makeWorldState(),
+      events,
+      summary: {
+        seed: 'culture-seed',
+        yearsSimulated: 25,
+        survived: true,
+        peakPopulation: 12,
+        finalAlivePopulation: 6,
+        highestTier: 3,
+        deathsByCause: {
+          starvation: 1,
+          hypothermia: 0,
+          old_age: 2,
+          conflict: 0,
+          accident: 0,
+        },
+        technologiesLostCount: 0,
+        technologiesRediscoveredCount: 0,
+        archivedTechnologiesCount: 2,
+        winterRitualsCount: 4,
+        schismsCount: 1,
+      },
+    });
+    expect(md).toContain('Zapisy w archiwum | 2');
+    expect(md).toContain('Zimowe rytuały przy palenisku | 4');
+    expect(md).toContain('Rozłamy plemienne | 1');
+  });
 });
 

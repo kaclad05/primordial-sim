@@ -177,3 +177,96 @@ export function processHealthAndDiseases(
     }
   }
 }
+
+/**
+ * System Mistrz–Uczeń: starszyzna i doświadczeni rzemieślnicy szkolą młodszych osadników,
+ * przekazując im rzadkie receptury i podnosząc doświadczenie.
+ */
+export function processMasterApprenticeSystem(
+  state: WorldState,
+  aliveAgents: Agent[],
+  rng: SeededRNG,
+  emitEvent: (
+    type: ChronicleEventType,
+    importance: EventImportance,
+    involvedAgents: string[],
+    involvedAgentNames: string[],
+    description: string,
+    metadata?: ChronicleEventMetadata,
+  ) => void,
+  knowledgeTransmissionBase = 0.28,
+): void {
+  if (aliveAgents.length < 2 || knowledgeTransmissionBase <= 0) return;
+
+  const masters = aliveAgents.filter(
+    (a) =>
+      a.knownRecipes.length >= 1 &&
+      (a.age >= 30 ||
+        a.role === 'elder' ||
+        a.traits.includes('mentor') ||
+        (a.experience?.crafting ?? 0) >= 5),
+  );
+  if (masters.length === 0) return;
+
+  masters.sort((a, b) => {
+    const aScore = (a.role === 'elder' ? 10 : 0) + (a.traits.includes('mentor') ? 6 : 0) + a.knownRecipes.length;
+    const bScore = (b.role === 'elder' ? 10 : 0) + (b.traits.includes('mentor') ? 6 : 0) + b.knownRecipes.length;
+    return bScore - aScore;
+  });
+
+  const aliveById = new Map(aliveAgents.map((a) => [a.id, a]));
+  const apprentices = aliveAgents.filter((a) => a.age >= 10 && a.age <= 34);
+  const transmissionScale = Math.min(1.4, knowledgeTransmissionBase / 0.22);
+
+  let mentoredThisSeason = 0;
+  for (const apprentice of rng.shuffle(apprentices)) {
+    if (mentoredThisSeason >= 3) break;
+
+    let master = apprentice.mentorId ? aliveById.get(apprentice.mentorId) : undefined;
+    if (!master || master.id === apprentice.id) {
+      master = masters.find(
+        (m) =>
+          m.id !== apprentice.id &&
+          m.knownRecipes.some((r) => !apprentice.knownRecipes.includes(r)),
+      );
+      if (!master) continue;
+      apprentice.mentorId = master.id;
+    }
+
+    const teachable = master.knownRecipes.filter((r) => !apprentice.knownRecipes.includes(r));
+    if (teachable.length === 0) continue;
+
+    const baseTeach = master.traits.includes('mentor') || master.role === 'elder' ? 0.65 : 0.45;
+    const teachChance = Math.min(0.85, baseTeach * transmissionScale);
+    if (!rng.chance(teachChance)) continue;
+
+    // Prefer teaching rarer / higher-tier recipes known by fewest villagers
+    teachable.sort((ra, rb) => {
+      const ca = aliveAgents.filter((x) => x.knownRecipes.includes(ra)).length;
+      const cb = aliveAgents.filter((x) => x.knownRecipes.includes(rb)).length;
+      return ca - cb;
+    });
+
+    const taughtRecipeId = teachable[0]!;
+    apprentice.knownRecipes.push(taughtRecipeId);
+    const exp = ensureAgentExperience(apprentice);
+    exp.crafting += 1;
+    updateAgentRole(apprentice);
+
+    master.relationships[apprentice.id] = Math.min(100, (master.relationships[apprentice.id] ?? 0) + 5);
+    apprentice.relationships[master.id] = Math.min(100, (apprentice.relationships[master.id] ?? 0) + 6);
+    mentoredThisSeason += 1;
+
+    const rec = state.discoveries.find((d) => d.recipe.id === taughtRecipeId);
+    if (rec && rec.tier >= 3 && rng.chance(0.45)) {
+      emitEvent(
+        'cooperation',
+        2,
+        [master.id, apprentice.id],
+        [master.name, apprentice.name],
+        `${master.name} przyjął ${apprentice.name} na termin i przekazał tajniki rzemiosła (${rec.itemNamePl}).`,
+        { populationAlive: aliveAgents.length, itemId: rec.itemId, itemNamePl: rec.itemNamePl, tier: rec.tier },
+      );
+    }
+  }
+}

@@ -249,18 +249,22 @@ export function stepWorldMapAndSettlements(
       (mainTile.soilHealth ?? mainTile.fertility) < 0.45 ||
       mainTile.woodDensity < 0.25);
 
+  const cartCount = state.biome.cartCount ?? 0;
+  const migrationBonus = Math.min(0.2, cartCount * 0.1);
+  const maxMigrationDist = 6 + Math.min(4, cartCount * 2);
+
   if (
     state.season === 'spring' &&
     activeSettlements.length < 6 &&
-    ((aliveAgents.length >= Math.max(12, carryingCapacity - 1) && rng.chance(0.35)) ||
-      (isEcologicallyDepleted && aliveAgents.length >= 7 && rng.chance(0.45)))
+    ((aliveAgents.length >= Math.max(12, carryingCapacity - 1) && rng.chance(0.35 + migrationBonus)) ||
+      (isEcologicallyDepleted && aliveAgents.length >= 7 && rng.chance(0.45 + migrationBonus)))
   ) {
     const source = main;
     const candidates = map.tiles.filter(
       (t) =>
         !t.settlementId &&
         Math.hypot(t.x - source.x, t.y - source.y) >= 2 &&
-        Math.hypot(t.x - source.x, t.y - source.y) <= 6 &&
+        Math.hypot(t.x - source.x, t.y - source.y) <= maxMigrationDist &&
         t.fertility >= 0.7,
     );
 
@@ -322,35 +326,42 @@ export function stepWorldMapAndSettlements(
       const partnerHasOre = (partner.biome.stocks['copper_ore'] ?? 0) >= 2 || (partner.biome.stocks['tin_ore'] ?? 0) >= 2;
       const mainHasWoodOrFood = (state.biome.stocks['wood'] ?? 0) >= 8 || (state.biome.stocks['berries'] ?? 0) >= 8;
 
+      const cartBonus = Math.min(3, cartCount);
       if (partnerHasOre && mainHasWoodOrFood) {
         const oreId = (partner.biome.stocks['copper_ore'] ?? 0) >= 2 ? 'copper_ore' : 'tin_ore';
-        consumeStock({ ...state, biome: partner.biome }, oreId, 2);
-        addStock(state, oreId, 2, config);
+        const oreAmount = Math.min(partner.biome.stocks[oreId] ?? 0, 2 + cartBonus);
+        consumeStock({ ...state, biome: partner.biome }, oreId, oreAmount);
+        addStock(state, oreId, oreAmount, config);
 
         if ((state.biome.stocks['wood'] ?? 0) >= 8) {
-          consumeStock(state, 'wood', 4);
-          addStock({ ...state, biome: partner.biome }, 'wood', 4, config);
+          const woodAmount = Math.min(state.biome.stocks['wood'] ?? 0, 4 + cartBonus * 2);
+          consumeStock(state, 'wood', woodAmount);
+          addStock({ ...state, biome: partner.biome }, 'wood', woodAmount, config);
         } else {
-          consumeStock(state, 'berries', 4);
-          addStock({ ...state, biome: partner.biome }, 'berries', 4, config);
+          const berryAmount = Math.min(state.biome.stocks['berries'] ?? 0, 4 + cartBonus * 2);
+          consumeStock(state, 'berries', berryAmount);
+          addStock({ ...state, biome: partner.biome }, 'berries', berryAmount, config);
         }
 
         main.relations[partner.id] = Math.min(100, rel + 6);
         partner.relations[main.id] = Math.min(100, rel + 6);
 
+        const cartNote = cartCount > 0 ? ' (wóz kołowy)' : '';
         emitEvent(
           'trade',
           3,
           [],
           [],
-          `Karawana z osady ${partner.name} wymieniła zapasy z ${main.name} (ruda za drewno i żywność).`,
+          `Karawana z osady ${partner.name} wymieniła zapasy z ${main.name} (${oreAmount} szt. rudy za drewno i żywność)${cartNote}.`,
           { populationAlive: aliveAgents.length },
         );
       } else if ((partner.biome.stocks['wild_grain'] ?? 0) >= 3 && (state.biome.stocks['sharp_stone'] ?? 0) >= 4) {
-        consumeStock({ ...state, biome: partner.biome }, 'wild_grain', 3);
-        addStock(state, 'wild_grain', 3, config);
-        consumeStock(state, 'sharp_stone', 2);
-        addStock({ ...state, biome: partner.biome }, 'sharp_stone', 2, config);
+        const grainAmount = Math.min(partner.biome.stocks['wild_grain'] ?? 0, 3 + cartBonus);
+        const stoneAmount = Math.min(state.biome.stocks['sharp_stone'] ?? 0, 2 + cartBonus);
+        consumeStock({ ...state, biome: partner.biome }, 'wild_grain', grainAmount);
+        addStock(state, 'wild_grain', grainAmount, config);
+        consumeStock(state, 'sharp_stone', stoneAmount);
+        addStock({ ...state, biome: partner.biome }, 'sharp_stone', stoneAmount, config);
 
         main.relations[partner.id] = Math.min(100, rel + 5);
         partner.relations[main.id] = Math.min(100, rel + 5);

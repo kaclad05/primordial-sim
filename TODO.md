@@ -19,11 +19,11 @@ Wszystkie poniższe systemy muszą spełniać zasady z [AGENTS.md](file:///home/
 
 ---
 
-## 2. Przekaz pisany, archiwa i kultura plemienna
-- [ ] **Archiwa wiedzy (`clay_tablet`, `leather_scroll`)**:
+## 2. Przekaz pisany, archiwa i kultura plemienna *(Zrealizowano)*
+- [x] **Archiwa wiedzy (`clay_tablet`, `leather_scroll`)**:
   - Zapisywanie odkrytych receptur na tabliczkach glinianych i zwojach skórzanych.
   - Ochrona przed całkowitą utratą wiedzy (`knowledge_lost`) — po śmierci ostatniego znawcy skryba/uczony może odtworzyć technologię z zachowanego archiwum (o ile zwoje nie spłoną / nie zaginą w najeździe).
-- [ ] **Tradycje, rytuały i rozłamy plemienne**:
+- [x] **Tradycje, rytuały i rozłamy plemienne**:
   - Zimowe uczty i obrzędy przy `stone_hearth` z użyciem `fermented_berries`, `bone_amulet` lub `glass_beads` (wpływ na morale, dzietność i przetrwanie kryzysów).
   - Pamięć o przodkach i herosach-założycielach w kronice.
   - Wewnętrzne napięcia przy przeludnieniu lub głodzie prowadzące do rozłamu i założenia nowej osady.
@@ -31,12 +31,12 @@ Wszystkie poniższe systemy muszą spełniać zasady z [AGENTS.md](file:///home/
 ---
 
 ## 3. Zużycie, konserwacja i system „Mistrz–Uczeń”
-- [ ] **Realna konserwacja i ostrzenie (`whetstone`)**:
+- [x] **Realna konserwacja i ostrzenie (`whetstone`)**:
   - Aktywne użycie osełki przez agentów do odnawiania `durability` narzędzi z brązu, żelaza i stali przed ich całkowitym zniszczeniem.
-- [ ] **Jakość rzemiosła i terminowanie**:
+- [x] **Jakość rzemiosła i terminowanie**:
   - Doświadczenie `AgentExperience.crafting` wpływające na jakość (`masterwork`) i trwałość wytwarzanych przedmiotów.
   - System mistrz–uczeń: starszyzna i mistrzowie szkolą młodszych osadników, zmniejszając ryzyko utraty kluczowych rzemiosł.
-- [ ] **Logistyka paliwa i transportu**:
+- [x] **Logistyka paliwa i transportu**:
   - `stone_hearth` i `kiln_furnace` wymagające regularnego dokładania `wood` / `charcoal` / `coal`.
   - `wheeled_cart` zwiększający udźwig karawan i prędkość migracji na mapie 2D.
 

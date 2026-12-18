@@ -29,17 +29,19 @@ Każdy poprawny proces generuje deterministyczny, kanoniczny `Recipe.id` oraz ar
 ```
 src/
 ├── types/          # Zamrożone kontrakty danych między wszystkimi modułami
-├── crafting/       # Silnik materiałów, właściwości fizycznych, akcji i efektywności
-├── simulation/     # Deterministyczny PRNG, pętla świata, pory roku, Utility AI, pamięć i społeczeństwo
-├── chronicle/      # Filtrowanie szumu, synteza narracji w języku polskim, eksport Markdown
-└── cli/            # Interfejs wiersza poleceń (index.ts) oraz benchmark statystyczny 100x100 (benchmark.ts)
+├── crafting/       # Silnik materiałów, właściwości fizycznych i akcji (actions/*.ts, helpers.ts)
+├── simulation/     # Pętla świata (catalog, cache, ecosystem, weatherAndCrops, inventory, knowledge, archive, physiology, social, society, culture, worldMap) oraz Utility AI (ai/*.ts)
+├── chronicle/      # Filtracja szumu, polska odmiana (polishDeclension.ts), narrator (narratorHelpers.ts, narratorFormatters.ts) i eksport Markdown
+├── cli/            # Interfejs wiersza poleceń (index.ts, args.ts) oraz benchmark (benchmark.ts, benchmarkStats.ts)
+└── ui/             # Lekki serwer HTTP i interfejs webowy podglądu symulacji (server.ts, public/index.html)
 ```
 
+- **Limit rozmiaru plików**: zgodnie z [AGENTS.md](AGENTS.md) pliki produkcyjne w `src/` utrzymujemy w limicie `<= 300` linii (twardy limit `400` linii), aby każda domena była szybka do odczytu i bezpieczna w edycji.
 - **`src/types/`** — jedyne źródło prawdy o kształcie `Material`, `Item`, `Recipe`, `Agent`, `WorldState`, `ChronicleEvent`, `SimulationSummary` i `SimulationResult`. Żaden inny moduł nie duplikuje tych typów.
 - **`src/crafting/`** — całkowicie bezstanowy względem świata i czasu (`ICraftingEngine`). Przyjmuje `Item[]`, akcję fizyczną i `CraftingContext` (`availableHeat`), zwracając `CraftingResult`.
 - **`src/simulation/`** — silnik świata bez żadnego `console.log`. Komunikuje się wyłącznie poprzez `WorldState`, `SimulationResult`, opcjonalny callback `onSeasonEnd` oraz emitowane `ChronicleEvent`.
 - **`src/chronicle/`** — warstwa interpretacji i narracji. Łączy powiązane zdarzenia z jednej pory roku (np. mróz zabierający mieszkańców i odkrycie ognia w tym samym czasie) w zwięzłe, dramatyczne akapity po polsku.
-- **`src/cli/`** — cienka warstwa I/O obsługująca flagi użytkownika (`--years`, `--seed`, `--speed`, `--export`) oraz wieloprzebiegowy benchmark balansu.
+- **`src/cli/`** — cienka warstwa I/O obsługująca flagi użytkownika (`--years`, `--seed`, `--speed`, `--mode`, `--export`) oraz wieloprzebiegowy benchmark balansu.
 
 ---
 

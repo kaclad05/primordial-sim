@@ -2,7 +2,7 @@ import type { Item } from './material';
 
 export type Gender = 'female' | 'male';
 
-export type AgentStatus = 'alive' | 'dead';
+export type AgentStatus = 'alive' | 'dead' | 'departed';
 
 export type CauseOfDeath = 'starvation' | 'hypothermia' | 'old_age' | 'conflict' | 'accident';
 
@@ -78,4 +78,6 @@ export interface Agent {
   settlementId?: string;
   /** Tick ostatniego odkrycia technologicznego (do cooldownu eksperymentów) */
   lastDiscoveryTick?: number;
+  /** ID mistrza prowadzącego terminowanie (system Mistrz–Uczeń) */
+  mentorId?: string;
 }

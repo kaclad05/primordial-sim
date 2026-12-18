@@ -634,4 +634,346 @@ describe('SimulationEngine', () => {
     expect(mainTile.wildlifeDensity).toBeGreaterThanOrEqual(0.1);
     expect(mainTile.soilHealth).toBeGreaterThanOrEqual(0.2);
   });
+
+  it('protects knowledge from loss via archive when the last knower dies and lets survivors re-read it', async () => {
+    const {
+      buildMaterialCatalog,
+      createInitialWorldState,
+      createSummaryTrackers,
+      inscribeKnowledgeToArchive,
+      killAgent,
+      registerDiscoveryAndLearn,
+      studyArchiveIfNeeded,
+    } = await import('../world');
+    const { defaultCraftingEngine } = await import('../../crafting');
+
+    const catalog = buildMaterialCatalog(defaultCraftingEngine);
+    const rng = new SeededRNG('archive-test');
+    const names = new NameRegistry();
+    let seq = 0;
+    const state = createInitialWorldState(
+      'archive-test',
+      3,
+      BALANCE_CONFIG,
+      catalog,
+      rng,
+      names,
+      () => `a-${++seq}`,
+    );
+    const trackers = createSummaryTrackers(3);
+    const emitEvent = (
+      type: any,
+      importance: any,
+      involvedAgents: string[],
+      involvedAgentNames: string[],
+      description: string,
+      metadata?: any,
+    ) => {
+      state.events.push({
+        id: `e-${state.events.length + 1}`,
+        timestamp: { year: state.year, season: state.season, tickInSeason: 1, totalTicks: 1 },
+        type,
+        importance,
+        involvedAgents,
+        involvedAgentNames,
+        description,
+        metadata,
+      });
+    };
+
+    const elder = state.population[0]!;
+    const survivor1 = state.population[1]!;
+    const survivor2 = state.population[2]!;
+    survivor1.age = 20;
+    survivor2.age = 22;
+
+    const copperRes = defaultCraftingEngine.performAction(
+      'smelt',
+      [defaultCraftingEngine.createBaseItem('copper_ore')],
+      { availableHeat: 8 },
+    );
+    expect(copperRes.success).toBe(true);
+    registerDiscoveryAndLearn(
+      elder,
+      copperRes.item!,
+      copperRes.recipe!,
+      [],
+      state,
+      catalog,
+      trackers,
+      emitEvent,
+    );
+
+    const whetstoneRes = defaultCraftingEngine.performAction(
+      'rub',
+      [defaultCraftingEngine.createBaseItem('sharp_stone'), defaultCraftingEngine.createBaseItem('quartz_sand')],
+    );
+    expect(whetstoneRes.success).toBe(true);
+    const stylusRes = defaultCraftingEngine.performAction(
+      'strike',
+      [defaultCraftingEngine.createBaseItem('bone'), whetstoneRes.item!],
+    );
+    expect(stylusRes.success).toBe(true);
+    expect(stylusRes.item?.id).toBe('stylus');
+    const tabletRes = defaultCraftingEngine.performAction(
+      'strike',
+      [defaultCraftingEngine.createBaseItem('clay'), stylusRes.item!],
+    );
+    expect(tabletRes.success).toBe(true);
+    expect(tabletRes.item?.id).toBe('clay_tablet');
+
+    const entry = inscribeKnowledgeToArchive(
+      elder,
+      tabletRes.item!,
+      state,
+      catalog,
+      trackers,
+      emitEvent,
+    );
+    expect(entry).toBeDefined();
+    expect(entry?.recipeId).toBe(copperRes.recipe!.id);
+
+    // Elder is the ONLY knower of copper smelting, and dies
+    killAgent(elder, 'old_age', state, catalog, trackers, BALANCE_CONFIG, emitEvent);
+
+    expect(trackers.technologiesLostCount).toBe(0);
+    expect(trackers.discoveryByRecipeId.get(copperRes.recipe!.id)?.isCurrentlyKnown).toBe(true);
+    expect(state.events.some((e) => e.type === 'knowledge_preserved')).toBe(true);
+    expect(state.events.some((e) => e.type === 'knowledge_lost')).toBe(false);
+
+    // Survivor reads the clay tablet from the archive
+    studyArchiveIfNeeded(state, [survivor1, survivor2], catalog);
+    expect(
+      survivor1.knownRecipes.includes(copperRes.recipe!.id) ||
+        survivor2.knownRecipes.includes(copperRes.recipe!.id),
+    ).toBe(true);
+  });
+
+  it('triggers winter_ritual at the hearth and schism under deep crisis', () => {
+    const ritualRun = runSimulation(
+      { years: 15, seed: 'ritual-check', initialPopulation: 8, mode: 'classic' },
+      {
+        balanceOverrides: {
+          experimentBaseChance: 0.4,
+          startingStocks: {
+            stick: 25,
+            wood: 30,
+            flint: 8,
+            berries: 50,
+            meat: 20,
+            clay: 10,
+          },
+        },
+      },
+    );
+    expect(ritualRun.summary.winterRitualsCount ?? 0).toBeGreaterThanOrEqual(1);
+    expect(ritualRun.events.some((e) => e.type === 'winter_ritual')).toBe(true);
+
+    const schismRun = runSimulation(
+      { years: 4, seed: 'schism-crisis', initialPopulation: 10, mode: 'classic' },
+      {
+        balanceOverrides: {
+          startingStocks: {
+            stick: 10,
+            wood: 10,
+            berries: 0,
+          },
+          huntBaseSuccessChance: 0,
+          schismBaseChance: 0.95,
+          schismCooldownTicks: 1,
+          baseHungerGainPerTick: 24,
+          weatherBySeason: {
+            spring: [{ weather: 'drought', weight: 100, tempDelta: 0 }],
+            summer: [{ weather: 'drought', weight: 100, tempDelta: 0 }],
+            autumn: [{ weather: 'drought', weight: 100, tempDelta: 0 }],
+            winter: [{ weather: 'blizzard', weight: 100, tempDelta: -10 }],
+          },
+        },
+      },
+    );
+    expect(schismRun.summary.schismsCount ?? 0).toBeGreaterThanOrEqual(1);
+    expect(schismRun.events.some((e) => e.type === 'schism')).toBe(true);
+    expect(schismRun.finalState.population.some((a) => a.status === 'departed')).toBe(true);
+  });
+
+  it('sharpens valuable tools with whetstone and produces masterwork items with high crafting experience', async () => {
+    const {
+      applyCraftingQuality,
+      buildMaterialCatalog,
+      createInitialWorldState,
+      findDamagedToolForSharpening,
+      sharpenToolWithWhetstone,
+    } = await import('../world');
+    const { defaultCraftingEngine } = await import('../../crafting');
+
+    const catalog = buildMaterialCatalog(defaultCraftingEngine);
+    const rng = new SeededRNG('sharpen-masterwork');
+    const names = new NameRegistry();
+    let seq = 0;
+    const state = createInitialWorldState(
+      'sharpen-masterwork',
+      3,
+      BALANCE_CONFIG,
+      catalog,
+      rng,
+      names,
+      () => `a-${++seq}`,
+    );
+
+    const crafter = state.population[0]!;
+    const whetstone = defaultCraftingEngine.performAction('rub', [
+      defaultCraftingEngine.createBaseItem('sharp_stone'),
+      defaultCraftingEngine.createBaseItem('quartz_sand'),
+    ]).item!;
+    state.biome.communalStore.push(whetstone);
+
+    const bronzeAxe = defaultCraftingEngine.createBaseItem('sharp_stone');
+    bronzeAxe.id = 'bronze_axe';
+    bronzeAxe.name = 'Bronze Axe';
+    bronzeAxe.namePl = 'Topór z brązu';
+    bronzeAxe.tier = 3;
+    bronzeAxe.traits = ['hafted_tool', 'refined_metal'];
+    bronzeAxe.durability = 40;
+    bronzeAxe.maxDurability = 100;
+    crafter.inventory.push(bronzeAxe);
+
+    const target = findDamagedToolForSharpening(crafter, state);
+    expect(target?.id).toBe('bronze_axe');
+
+    const sharpened = sharpenToolWithWhetstone(crafter, state);
+    expect(sharpened).toBe(true);
+    expect(bronzeAxe.durability).toBeGreaterThan(40);
+    expect(whetstone.durability).toBeLessThan(whetstone.maxDurability);
+
+    // Masterwork quality check with high crafting experience
+    crafter.experience = { hunting: 0, farming: 0, healing: 0, crafting: 25 };
+    let sawMasterwork = false;
+    for (let i = 0; i < 20; i++) {
+      const sample = defaultCraftingEngine.createBaseItem('sharp_stone');
+      sample.tier = 2;
+      sample.traits = ['hafted_tool'];
+      sample.maxDurability = 50;
+      sample.durability = 50;
+      sample.efficiency.mining = 2;
+      const baseMax = sample.maxDurability;
+      const baseMining = sample.efficiency.mining;
+      applyCraftingQuality(crafter, sample, rng);
+      if (sample.quality === 'masterwork') {
+        sawMasterwork = true;
+        expect(sample.maxDurability).toBeGreaterThan(baseMax);
+        expect(sample.efficiency.mining).toBeGreaterThan(baseMining);
+        break;
+      }
+    }
+    expect(sawMasterwork).toBe(true);
+  });
+
+  it('trains apprentices under masters, consumes kiln fuel, and scales caravan trade with wheeled_cart', async () => {
+    const {
+      buildMaterialCatalog,
+      createSummaryTrackers,
+      registerDiscoveryAndLearn,
+    } = await import('../world');
+    const { processMasterApprenticeSystem } = await import('../society');
+    const { advanceWeatherAndEcosystem } = await import('../weatherAndCrops');
+    const { stepWorldMapAndSettlements } = await import('../worldMap');
+    const { defaultCraftingEngine } = await import('../../crafting');
+
+    const catalog = buildMaterialCatalog(defaultCraftingEngine);
+    const rng = new SeededRNG('mentor-fuel-cart');
+    const state = new SimulationEngine({
+      years: 1,
+      seed: 'mentor-fuel-cart',
+      initialPopulation: 4,
+      mode: 'world',
+    }).run().finalState;
+    const trackers = createSummaryTrackers(4);
+    const emitEvent = (
+      type: any,
+      importance: any,
+      involvedAgents: string[],
+      involvedAgentNames: string[],
+      description: string,
+      metadata?: any,
+    ) => {
+      state.events.push({
+        id: `e-${state.events.length + 1}`,
+        timestamp: { year: state.year, season: state.season, tickInSeason: 1, totalTicks: 1 },
+        type,
+        importance,
+        involvedAgents,
+        involvedAgentNames,
+        description,
+        metadata,
+      });
+    };
+
+    const master = state.population[0]!;
+    const apprentice = state.population[1]!;
+    master.status = 'alive';
+    apprentice.status = 'alive';
+    master.age = 42;
+    master.experience = { hunting: 0, farming: 0, healing: 0, crafting: 15 };
+    apprentice.age = 16;
+    apprentice.experience = { hunting: 0, farming: 0, healing: 0, crafting: 0 };
+
+    const copperRes = defaultCraftingEngine.performAction(
+      'smelt',
+      [defaultCraftingEngine.createBaseItem('copper_ore')],
+      { availableHeat: 8 },
+    );
+    registerDiscoveryAndLearn(
+      master,
+      copperRes.item!,
+      copperRes.recipe!,
+      [],
+      state,
+      catalog,
+      trackers,
+      emitEvent,
+    );
+
+    let learned = false;
+    for (let i = 0; i < 15; i++) {
+      processMasterApprenticeSystem(state, [master, apprentice], rng, emitEvent);
+      if (apprentice.knownRecipes.includes(copperRes.recipe!.id)) {
+        learned = true;
+        break;
+      }
+    }
+    expect(apprentice.mentorId).toBe(master.id);
+    expect(learned).toBe(true);
+    expect(apprentice.experience?.crafting ?? 0).toBeGreaterThan(0);
+
+    // Kiln fuel logistics: active kiln consumes coal/charcoal
+    state.biome.hasKiln = true;
+    state.biome.activeFireTicks = 10;
+    state.biome.communalStore = [];
+    state.biome.stocks['coal'] = 3;
+    advanceWeatherAndEcosystem(state, catalog, BALANCE_CONFIG, rng, trackers, emitEvent, state.population);
+    expect(state.biome.stocks['coal']).toBe(2);
+    expect(state.biome.activeFireTicks).toBe(9);
+
+    // Fallback to wood/stick when coal is exhausted
+    state.biome.stocks = {};
+    state.biome.communalStore = [];
+    advanceWeatherAndEcosystem(state, catalog, BALANCE_CONFIG, rng, trackers, emitEvent, state.population);
+    expect(state.biome.activeFireTicks).toBe(8);
+
+    // Wheeled cart caravan trade volume bonus
+    state.weather = 'clear';
+    state.biome.cartCount = 2;
+    state.biome.stocks['wood'] = 20;
+    const partner = state.settlements![1]!;
+    partner.isAbandoned = false;
+    partner.biome.stocks['copper_ore'] = 10;
+    const oreBefore = state.biome.stocks['copper_ore'] ?? 0;
+    for (let i = 0; i < 12; i++) {
+      stepWorldMapAndSettlements(state, rng, BALANCE_CONFIG, emitEvent);
+      if ((state.biome.stocks['copper_ore'] ?? 0) > oreBefore) {
+        break;
+      }
+    }
+    expect(state.biome.stocks['copper_ore'] ?? 0).toBeGreaterThanOrEqual(oreBefore + 4);
+  });
 });

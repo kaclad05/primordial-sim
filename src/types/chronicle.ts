@@ -13,6 +13,10 @@ export type ChronicleEventType =
   | 'discovery'
   | 'rediscovery'
   | 'knowledge_lost'
+  | 'archive_recorded'
+  | 'knowledge_preserved'
+  | 'winter_ritual'
+  | 'schism'
   | 'birth'
   | 'death'
   | 'weather_crisis'
@@ -49,6 +53,10 @@ export interface ChronicleEventMetadata {
   temperature?: number;
   populationAlive?: number;
   victimName?: string;
+  mediumItemId?: string;
+  mediumNamePl?: string;
+  ritualKind?: 'feast' | 'hearth_vigil';
+  departedCount?: number;
 }
 
 export interface ChronicleEvent {

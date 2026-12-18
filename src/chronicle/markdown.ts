@@ -151,6 +151,15 @@ export function formatChronicleMarkdown(result: SimulationResult): string {
   sections.push(`| Rok odkrycia żelaza | ${formatMilestoneYear(summary.ironDiscoveredYear)} |`);
   sections.push(`| Utracone technologie | ${summary.technologiesLostCount} |`);
   sections.push(`| Ponownie odkryte technologie | ${summary.technologiesRediscoveredCount} |`);
+  if ((summary.archivedTechnologiesCount ?? 0) > 0) {
+    sections.push(`| Zapisy w archiwum | ${summary.archivedTechnologiesCount} |`);
+  }
+  if ((summary.winterRitualsCount ?? 0) > 0) {
+    sections.push(`| Zimowe rytuały przy palenisku | ${summary.winterRitualsCount} |`);
+  }
+  if ((summary.schismsCount ?? 0) > 0) {
+    sections.push(`| Rozłamy plemienne | ${summary.schismsCount} |`);
+  }
   sections.push('');
 
   // Zgony według przyczyn
@@ -300,6 +309,9 @@ export function scoreDramaticInterest(result: SimulationResult): number {
   let cooperations = 0;
   let births = 0;
   let eraDawns = 0;
+  let preserved = 0;
+  let rituals = 0;
+  let schisms = 0;
 
   for (const e of events) {
     if (e.importance < 3) continue;
@@ -319,6 +331,15 @@ export function scoreDramaticInterest(result: SimulationResult): number {
       case 'era_dawn':
         eraDawns++;
         break;
+      case 'knowledge_preserved':
+        preserved++;
+        break;
+      case 'winter_ritual':
+        rituals++;
+        break;
+      case 'schism':
+        schisms++;
+        break;
       default:
         break;
     }
@@ -329,6 +350,9 @@ export function scoreDramaticInterest(result: SimulationResult): number {
   score += Math.min(cooperations, 6) * 3.5;
   score += Math.min(births, 6) * 3;
   score += Math.min(eraDawns, 4) * 6;
+  score += Math.min(preserved, 4) * 8;
+  score += Math.min(rituals, 5) * 2.5;
+  score += Math.min(schisms, 3) * 10;
 
   // Bonus za sezony o silnym kontraście (kryzys zimna / głodu + odkrycie w tej samej porze)
   const seasonGroups = groupEventsBySeason(events);

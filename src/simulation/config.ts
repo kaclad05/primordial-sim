@@ -97,6 +97,16 @@ export interface BalanceConfig {
   conflictBaseChance: number;
   conflictDamageMin: number;
   conflictDamageMax: number;
+
+  // Archives, winter rituals & schisms
+  archiveDecayClayPerYear: number;
+  archiveDecayLeatherPerYear: number;
+  winterRitualMinPop: number;
+  winterRitualRelationshipGain: number;
+  winterRitualVigilRelationshipGain: number;
+  schismMinPop: number;
+  schismCooldownTicks: number;
+  schismBaseChance: number;
 }
 
 export const BALANCE_CONFIG: BalanceConfig = {
@@ -242,4 +252,14 @@ export const BALANCE_CONFIG: BalanceConfig = {
   conflictBaseChance: 0.28,
   conflictDamageMin: 18,
   conflictDamageMax: 38,
+
+  // Archives, winter rituals & schisms
+  archiveDecayClayPerYear: 1,
+  archiveDecayLeatherPerYear: 2,
+  winterRitualMinPop: 2,
+  winterRitualRelationshipGain: 6,
+  winterRitualVigilRelationshipGain: 3,
+  schismMinPop: 5,
+  schismCooldownTicks: 48,
+  schismBaseChance: 0.12,
 };

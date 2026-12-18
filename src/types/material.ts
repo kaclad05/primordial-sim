@@ -117,4 +117,6 @@ export interface Item extends Material {
   components?: string[];
   /** Wiek przedmiotu w tickach (do śledzenia psucia się żywności) */
   ageTicks?: number;
+  /** Jakość wykonania przedmiotu */
+  quality?: 'standard' | 'masterwork';
 }

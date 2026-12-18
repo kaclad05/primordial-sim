@@ -46,3 +46,15 @@ Przed zakończeniem jakiegokolwiek zadania modyfikującego logikę craftingu, AI
 2. `npm test` (`vitest run` — wszystkie testy jednostkowe w `crafting`, `chronicle` i `simulation` na zielono; nowe mechaniki muszą mieć własne testy!)
 3. `npm run benchmark` (100 symulacji × 100 lat — weryfikacja balansu przeżywalności, tempa odkryć Tier 1–5 oraz wydajności)
 4. Dłuższa symulacja testowa (np. `npm run sim -- --years 500 --seed sim-45 --speed instant`) sprawdzająca, czy cywilizacje rozwijają się wieloetapowo bez zablokowania na wczesnych epokach.
+
+---
+
+## 4. Limity rozmiaru plików i modularność
+
+- **Limit linii kodu dla plików produkcyjnych (`src/**/*.ts`, z wyłączeniem `__tests__/`)**:
+  - **Cel miękki**: `<= 300` linii na plik.
+  - **Limit twardy**: `<= 400` linii na plik.
+- Gdy plik zbliża się do ~350 linii lub łączy więcej niż jedną wyraźną odpowiedzialność, należy wydzielić spójne podmoduły (np. osobne operatory w `src/crafting/actions/`, rozdzielenie `planner`/`experiment`/`gatherAndFeed`/`executor` w `src/simulation/ai/`, osobne domeny w `src/simulation/`).
+- Eksporty publiczne modułu powinny pozostać stabilne poprzez plik wejściowy (`index.ts` lub cienki barrel, np. `world.ts`, `ai.ts`).
+- W `src/simulation/` obowiązuje **zakaz `console.log`** (komunikacja wyłącznie przez `WorldState`, `SimulationResult`, `onSeasonEnd` i `ChronicleEvent`).
+

@@ -5,6 +5,19 @@ import type { Item, TechTier } from './material';
 
 export type WeatherType = 'clear' | 'rain' | 'heatwave' | 'frost' | 'blizzard' | 'drought';
 
+export interface ArchiveEntry {
+  recipeId: string;
+  itemId: string;
+  itemNamePl: string;
+  tier: TechTier;
+  mediumItemId: string;
+  mediumNamePl: string;
+  authorName: string;
+  recordedYear: number;
+  durability: number;
+  maxDurability: number;
+}
+
 export interface BiomeResources {
   /** Liczba dostępnych jednostek surowców naturalnych w okolicy obozu */
   stocks: Record<string, number>;
@@ -28,6 +41,8 @@ export interface BiomeResources {
   cartCount?: number;
   /** Czy osada posiada zapisane tabliczki/archiwum chroniące wiedzę */
   hasWrittenRecords?: boolean;
+  /** Archiwum osady (gliniane tabliczki i zwoje skórzane chroniące konkretne receptury) */
+  archive?: ArchiveEntry[];
   /** Liczba udomowionych zwierząt w stadzie osady */
   livestockCount?: number;
   /** Sezonowy bonus pielęgnacji upraw (np. deszcz latem, nawóz) */
@@ -130,6 +145,9 @@ export interface SimulationSummary {
   deathsByCause: Record<CauseOfDeath, number>;
   technologiesLostCount: number;
   technologiesRediscoveredCount: number;
+  archivedTechnologiesCount?: number;
+  winterRitualsCount?: number;
+  schismsCount?: number;
   settlementsFoundedCount?: number;
   activeSettlementsCount?: number;
 }
