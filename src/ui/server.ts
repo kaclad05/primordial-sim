@@ -158,6 +158,11 @@ export function createUiServer(saveDir?: string) {
         res.end(readFileSync(join(PUBLIC_DIR, 'styles.css'), 'utf8'));
         return;
       }
+      if (reqUrl.pathname === '/mapRenderer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'mapRenderer.js'), 'utf8'));
+        return;
+      }
       if (reqUrl.pathname === '/app.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8'));

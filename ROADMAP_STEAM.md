@@ -65,7 +65,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
   Potrzebujemy: menu głównego (Nowa gra, Wczytaj, Ustawienia, Kroniki), ekranu wyboru seeda i biomu startowego, paska czasu i zasobów, interaktywnej mapy świata (zoom, klikalne osady i kafelki z podglądem ekologii), księgi odkryć/receptur oraz panelu rodu i osadników. /plan
   ```
 
-- [ ] **4.2. Wizualizacja mapy 2D (Canvas / PixiJS)**
+- [x] **4.2. Wizualizacja mapy 2D (Canvas / PixiJS)**
   ```text
   Zbuduj interaktywny renderer mapy 2D w Canvas/PixiJS: płynne biomy (rzeki, lasy, wzgórza, góry, równiny), wizualne zużywanie lasów i pól uprawnych, ikony osad zmieniające wygląd wraz z Epoką (Tier 1 -> Tier 5), animowane karawany handlowe i najazdy na mapie, podpowiedzi (tooltips) po najechaniu na kafelek.
   ```

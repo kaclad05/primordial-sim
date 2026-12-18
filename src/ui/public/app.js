@@ -83,40 +83,15 @@ function renderHud() {
   });
 }
 
-function renderMap() {
+function renderMap(timeMs = performance.now()) {
   const canvas = document.getElementById('worldMap');
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!gameState?.map) {
-    ctx.fillStyle = '#c9b28a';
-    ctx.font = '15px Georgia, serif';
-    ctx.fillText(gameState?.locale === 'en' ? 'Classic Mode (Single Camp)' : 'Tryb Klasyczny (1 osada)', 140, 250);
-    return;
-  }
-
-  const { width, height, tiles } = gameState.map;
-  const baseCell = Math.min(canvas.width / width, canvas.height / height) * mapZoom;
-
-  for (const tile of tiles) {
-    ctx.fillStyle = BIOME_COLORS[tile.biome] || '#333';
-    ctx.fillRect(tile.x * baseCell, tile.y * baseCell, baseCell - 0.5, baseCell - 0.5);
-  }
-
-  for (const s of gameState.settlements) {
-    const cx = s.x * baseCell + baseCell / 2;
-    const cy = s.y * baseCell + baseCell / 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(5, baseCell * 0.38), 0, Math.PI * 2);
-    ctx.fillStyle = s.id === selectedSettlementId ? '#e5b853' : '#f59e0b';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#18130e';
-    ctx.stroke();
-
-    ctx.fillStyle = '#f3e7cf';
-    ctx.font = 'bold 11px Georgia, serif';
-    ctx.fillText(s.name, Math.min(canvas.width - 90, cx + 8), Math.max(14, cy + 4));
-  }
+  window.PrimordialMapRenderer.renderWorldMap2D(
+    canvas,
+    gameState,
+    mapZoom,
+    selectedSettlementId,
+    timeMs,
+  );
 }
 
 function renderTab() {
@@ -254,6 +229,37 @@ document.getElementById('worldMap').addEventListener('click', (e) => {
   renderMap();
   if (activeTab === 'directives') renderTab();
 });
+
+const mapTooltip = document.getElementById('mapTooltip');
+document.getElementById('worldMap').addEventListener('mousemove', (e) => {
+  if (!gameState?.map) return;
+  const canvas = document.getElementById('worldMap');
+  const rect = canvas.getBoundingClientRect();
+  const baseCell = Math.min(canvas.width / gameState.map.width, canvas.height / gameState.map.height) * mapZoom;
+  const x = Math.floor((e.clientX - rect.left) / baseCell);
+  const y = Math.floor((e.clientY - rect.top) / baseCell);
+  const tile = gameState.map.tiles.find((t) => t.x === x && t.y === y);
+  if (!tile) {
+    mapTooltip.classList.add('hidden');
+    return;
+  }
+  const settlement = gameState.settlements.find((s) => s.x === x && s.y === y && !s.isAbandoned);
+  const biomeName = gameState.dictionary.biomes[tile.biome] || tile.biome;
+  mapTooltip.innerHTML = `<strong>${biomeName} (${x},${y})</strong><br/>Wood: ${tile.woodDensity} • Ore: ${tile.oreRichness}` +
+    (settlement ? `<br/><span style="color:#e5b853">${settlement.name} (T${settlement.highestTierReached})</span>` : '');
+  mapTooltip.style.left = `${e.offsetX + 12}px`;
+  mapTooltip.style.top = `${e.offsetY + 12}px`;
+  mapTooltip.classList.remove('hidden');
+});
+document.getElementById('worldMap').addEventListener('mouseleave', () => {
+  mapTooltip.classList.add('hidden');
+});
+
+function animateMap(now) {
+  if (gameState?.map) renderMap(now);
+  requestAnimationFrame(animateMap);
+}
+requestAnimationFrame(animateMap);
 
 const modalBackdrop = document.getElementById('modalBackdrop');
 const modalBox = document.getElementById('modalBox');

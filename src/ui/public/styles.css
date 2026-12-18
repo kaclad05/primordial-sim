@@ -117,6 +117,19 @@ button.active, button.primary {
   position: relative;
 }
 canvas { display: block; cursor: crosshair; }
+.map-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(24, 19, 14, 0.94);
+  color: var(--parchment);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  z-index: 10;
+  white-space: nowrap;
+}
+.map-tooltip.hidden { display: none; }
 
 .ecology-bar {
   background: rgba(0, 0, 0, 0.4);
