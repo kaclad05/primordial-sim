@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatChronicle, scoreDramaticInterest } from '../chronicle';
@@ -36,7 +37,7 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 function handleSimulateApi(url: URL) {
   const seed = url.searchParams.get('seed')?.trim() || 'saga-11';
   const yearsRaw = Number.parseInt(url.searchParams.get('years') ?? '50', 10);
-  const years = Number.isFinite(yearsRaw) ? Math.min(250, Math.max(1, yearsRaw)) : 50;
+  const years = Number.isFinite(yearsRaw) ? Math.min(1000, Math.max(1, yearsRaw)) : 50;
   const modeParam = url.searchParams.get('mode');
   const mode: SimulationMode = modeParam === 'classic' ? 'classic' : 'world';
   const locale = parseLocale(url.searchParams.get('lang'));
@@ -54,6 +55,8 @@ function handleSimulateApi(url: URL) {
   );
 
   return {
+    seed,
+    years,
     locale,
     dictionary: getDictionary(locale),
     summary: {
@@ -70,6 +73,11 @@ function handleSimulateApi(url: URL) {
       firstDiscoveredYear: d.firstDiscoveredYear,
       firstDiscovererName: d.firstDiscovererName,
       isCurrentlyKnown: d.isCurrentlyKnown,
+      action: d.recipe.action,
+      inputIds: d.recipe.inputIds,
+      inputNames: d.recipe.inputIds.map((id) => getItemName(id, locale, id)),
+      requiresFire: d.recipe.requiredHeat > 0,
+      requiresKiln: d.recipe.requiredHeat >= 900,
     })),
     chronicleLines,
   };
@@ -191,6 +199,16 @@ export function createUiServer(saveDir?: string) {
         res.end(readFileSync(join(PUBLIC_DIR, 'audio.js'), 'utf8'));
         return;
       }
+      if (reqUrl.pathname === '/chronicle.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'chronicle.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/manifest.webmanifest') {
+        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8'));
+        return;
+      }
       if (reqUrl.pathname === '/app.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8'));
@@ -211,10 +229,11 @@ export function startUiServer(
   port: number = PORT,
   saveDir?: string,
 ): Promise<{ port: number; close: () => Promise<void> }> {
+  const host = process.env.HOST ?? '0.0.0.0';
   return new Promise((resolve, reject) => {
     const server = createUiServer(saveDir);
     server.once('error', reject);
-    server.listen(port, '127.0.0.1', () => {
+    server.listen(port, host, () => {
       const addr = server.address();
       const actualPort = typeof addr === 'object' && addr ? addr.port : port;
       resolve({
@@ -231,6 +250,15 @@ export function startUiServer(
 if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
   startUiServer(PORT).then(({ port }) => {
     // eslint-disable-next-line no-console
-    console.log(`primordial-sim UI dostępne pod adresem: http://localhost:${port}`);
+    console.log(`primordial-sim UI dostępne lokalnie: http://localhost:${port}`);
+    const nets = networkInterfaces();
+    for (const addrs of Object.values(nets)) {
+      for (const net of addrs ?? []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          // eslint-disable-next-line no-console
+          console.log(`primordial-sim UI na telefonie (Wi-Fi/LAN): http://${net.address}:${port}`);
+        }
+      }
+    }
   });
 }

@@ -1,0 +1,10 @@
+{
+  "name": "primordial-sim — Kronika Cywilizacji",
+  "short_name": "Primordial Sim",
+  "description": "Emergentny symulator narodzin i rozwoju pierwotnych cywilizacji",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#18130e",
+  "theme_color": "#c89b3c",
+  "orientation": "any"
+}

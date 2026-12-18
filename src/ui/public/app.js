@@ -147,6 +147,10 @@ function renderTab() {
   const d = gameState.dictionary;
 
   if (activeTab === 'chronicle') {
+    if (window.PrimordialChronicle) {
+      window.PrimordialChronicle.renderChronicleTab(el, gameState);
+      return;
+    }
     const dilemmasHtml = (gameState.pendingDilemmas || []).map((dil) => `
       <div class="dilemma-card">
         <h3>⚖ ${dil.titlePl}</h3>
@@ -186,6 +190,10 @@ function renderTab() {
   }
 
   if (activeTab === 'codex') {
+    if (window.PrimordialChronicle) {
+      window.PrimordialChronicle.renderTechTree(el, gameState.discoveries, isEn);
+      return;
+    }
     el.innerHTML = `
       <table>
         <thead><tr><th>${isEn ? 'Technology' : 'Technologia'}</th><th>Tier</th><th>${isEn ? 'Year' : 'Rok'}</th><th>${isEn ? 'Discoverer' : 'Odkrywca'}</th><th>Status</th></tr></thead>

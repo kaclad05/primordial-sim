@@ -243,6 +243,11 @@ export class UiSessionManager {
         isCurrentlyKnown: d.isCurrentlyKnown,
         lostCount: d.lostCount,
         rediscoveredCount: d.rediscoveredCount,
+        action: d.recipe.action,
+        inputIds: d.recipe.inputIds,
+        inputNames: d.recipe.inputIds.map((id) => getItemName(id, locale, id)),
+        requiresFire: d.recipe.requiredHeat > 0,
+        requiresKiln: d.recipe.requiredHeat >= 900,
       })),
       alivePopulation: state.population
         .filter((a) => a.status === 'alive')
