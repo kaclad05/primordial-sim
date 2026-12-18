@@ -59,7 +59,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
 
 ### Faza 4: Nowoczesny interfejs gry i żywa mapa kartograficzna
 
-- [ ] **4.1. Wybór stylu i przebudowa UI gry** (`/plan`)
+- [x] **4.1. Wybór stylu i przebudowa UI gry** (`/plan`)
   ```text
   Zaprojektuj pełnoprawny interfejs gry desktopowej dla primordial-sim w stylu „żywej mapy kartograficznej i pergaminowej kroniki” (czytelny HUD, brak ściany surowego tekstu).
   Potrzebujemy: menu głównego (Nowa gra, Wczytaj, Ustawienia, Kroniki), ekranu wyboru seeda i biomu startowego, paska czasu i zasobów, interaktywnej mapy świata (zoom, klikalne osady i kafelki z podglądem ekologii), księgi odkryć/receptur oraz panelu rodu i osadników. /plan

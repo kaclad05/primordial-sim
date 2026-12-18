@@ -1,23 +1,34 @@
 import { readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatChronicle, scoreDramaticInterest } from '../chronicle';
-import {
-  getCauseOfDeathName,
-  getDictionary,
-  getEraName,
-  getItemName,
-} from '../i18n';
+import { getCauseOfDeathName, getDictionary, getEraName, getItemName } from '../i18n';
 import { runSimulation } from '../simulation';
 import type { CauseOfDeath, Locale, SimulationMode } from '../types';
+import { UiSessionManager } from './sessionManager';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const HTML_PATH = join(__dirname, 'public', 'index.html');
+const PUBLIC_DIR = join(__dirname, 'public');
 const PORT = Number(process.env.PORT ?? 4173);
 
 function parseLocale(raw: string | null): Locale {
   return raw === 'en' ? 'en' : 'pl';
+}
+
+function sendJson(res: ServerResponse, status: number, data: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(data));
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+  return JSON.parse(raw) as Record<string, unknown>;
 }
 
 function handleSimulateApi(url: URL) {
@@ -36,7 +47,6 @@ function handleSimulateApi(url: URL) {
     (cause) => ({
       cause,
       label: getCauseOfDeathName(cause, locale),
-      labelPl: getCauseOfDeathName(cause, 'pl'),
       count: result.summary.deathsByCause[cause] ?? 0,
     }),
   );
@@ -47,111 +57,126 @@ function handleSimulateApi(url: URL) {
     summary: {
       ...result.summary,
       eraName: getEraName(result.summary.highestTier, locale),
-      eraNamePl: getEraName(result.summary.highestTier, 'pl'),
       dramaScore: Math.round(dramaScore * 10) / 10,
       deathsSummary,
     },
     map: result.finalState.map ?? null,
-    settlements: (result.finalState.settlements ?? []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      x: s.x,
-      y: s.y,
-      tileBiome: s.tileBiome,
-      foundedYear: s.foundedYear,
-      highestTierReached: s.highestTierReached,
-      relations: s.relations,
-      isAbandoned: s.isAbandoned,
-      stocks: s.biome.stocks,
-      shelterCount: s.biome.shelterCount,
-      granaryCount: s.biome.granaryCount ?? 0,
-      stoneBuildingCount: s.biome.stoneBuildingCount ?? 0,
-      hasKiln: s.biome.hasKiln,
-      hasWrittenRecords: s.biome.hasWrittenRecords ?? false,
-    })),
-    biome: {
-      stocks: result.finalState.biome.stocks,
-      shelterCount: result.finalState.biome.shelterCount,
-      granaryCount: result.finalState.biome.granaryCount ?? 0,
-      stoneBuildingCount: result.finalState.biome.stoneBuildingCount ?? 0,
-      cartCount: result.finalState.biome.cartCount ?? 0,
-      hasKiln: result.finalState.biome.hasKiln,
-      hasWrittenRecords: result.finalState.biome.hasWrittenRecords ?? false,
-    },
     discoveries: result.finalState.discoveries.map((d) => ({
       itemId: d.itemId,
       itemName: getItemName(d.itemId, locale, d.itemNamePl),
-      itemNamePl: d.itemNamePl,
       tier: d.tier,
       firstDiscoveredYear: d.firstDiscoveredYear,
-      firstDiscoveredSeason: d.firstDiscoveredSeason,
       firstDiscovererName: d.firstDiscovererName,
       isCurrentlyKnown: d.isCurrentlyKnown,
-      lostCount: d.lostCount,
-      rediscoveredCount: d.rediscoveredCount,
     })),
-    alivePopulation: result.finalState.population
-      .filter((a) => a.status === 'alive')
-      .map((a) => ({
-        id: a.id,
-        name: a.name,
-        age: Math.floor(a.age),
-        gender: a.gender,
-        role: a.role ?? 'generalist',
-        isSick: Boolean(a.isSick),
-        settlementId: a.settlementId ?? 'settlement-1',
-        traits: a.traits,
-        knownRecipesCount: a.knownRecipes.length,
-      })),
     chronicleLines,
-    events: result.events
-      .filter((e) => e.importance >= 2)
-      .slice(-300)
-      .map((e) => ({
-        id: e.id,
-        year: e.timestamp.year,
-        season: e.timestamp.season,
-        type: e.type,
-        importance: e.importance,
-        description: e.description,
-      })),
   };
 }
 
-const server = createServer((req, res) => {
-  const reqUrl = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+export function createUiServer(saveDir?: string) {
+  const manager = new UiSessionManager(saveDir);
 
-  if (reqUrl.pathname === '/api/i18n') {
-    const locale = parseLocale(reqUrl.searchParams.get('lang'));
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ locale, dictionary: getDictionary(locale) }));
-    return;
-  }
+  return createServer(async (req, res) => {
+    const reqUrl = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+    const lang = parseLocale(reqUrl.searchParams.get('lang'));
 
-  if (reqUrl.pathname === '/api/simulate') {
     try {
-      const payload = handleSimulateApi(reqUrl);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify(payload));
+      if (reqUrl.pathname === '/api/i18n') {
+        return sendJson(res, 200, { locale: lang, dictionary: getDictionary(lang) });
+      }
+      if (reqUrl.pathname === '/api/simulate') {
+        return sendJson(res, 200, handleSimulateApi(reqUrl));
+      }
+      if (reqUrl.pathname === '/api/game/state' && req.method === 'GET') {
+        return sendJson(res, 200, manager.getOrCreateSession(lang));
+      }
+      if (reqUrl.pathname === '/api/game/new' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, manager.startNewGame(body as never));
+      }
+      if (reqUrl.pathname === '/api/game/step' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const action = body.action === 'tick' ? 'tick' : 'season';
+        return sendJson(res, 200, manager.step(action, (body.lang as Locale) ?? lang));
+      }
+      if (reqUrl.pathname === '/api/game/speed' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, manager.setSpeed(body.speed as never, (body.lang as Locale) ?? lang));
+      }
+      if (reqUrl.pathname === '/api/game/directives' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(
+          res,
+          200,
+          manager.setDirectives(
+            String(body.settlementId ?? ''),
+            { preset: body.preset as never, weights: body.weights as never },
+            (body.lang as Locale) ?? lang,
+          ),
+        );
+      }
+      if (reqUrl.pathname === '/api/game/role' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(
+          res,
+          200,
+          manager.assignRole(
+            String(body.settlementId ?? ''),
+            String(body.agentId ?? ''),
+            (body.role as never) ?? null,
+            (body.lang as Locale) ?? lang,
+          ),
+        );
+      }
+      if (reqUrl.pathname === '/api/game/dilemma' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(
+          res,
+          200,
+          manager.resolveDilemma(
+            String(body.instanceId ?? ''),
+            String(body.choiceId ?? ''),
+            (body.lang as Locale) ?? lang,
+          ),
+        );
+      }
+      if (reqUrl.pathname === '/api/game/saves' && req.method === 'GET') {
+        return sendJson(res, 200, { slots: manager.listSaves() });
+      }
+      if (reqUrl.pathname === '/api/game/save' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const meta = manager.saveGame(String(body.slotId ?? 'slot-1'), String(body.namePl ?? 'Zapis gry'));
+        return sendJson(res, 200, { metadata: meta });
+      }
+      if (reqUrl.pathname === '/api/game/load' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, manager.loadGame(String(body.slotId ?? ''), (body.lang as Locale) ?? lang));
+      }
+
+      if (reqUrl.pathname === '/styles.css') {
+        res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'styles.css'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/app.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8'));
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8'));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ error: message }));
+      sendJson(res, 500, { error: message });
     }
-    return;
-  }
+  });
+}
 
-  if (reqUrl.pathname === '/' || reqUrl.pathname === '/index.html') {
-    const html = readFileSync(HTML_PATH, 'utf8');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(html);
-    return;
-  }
-
-  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Not found');
-});
-
-server.listen(PORT, () => {
-  console.log(`primordial-sim UI uruchomiony na http://localhost:${PORT}`);
-});
+if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+  const server = createUiServer();
+  server.listen(PORT, () => {
+    // eslint-disable-next-line no-console
+    console.log(`primordial-sim UI dostępne pod adresem: http://localhost:${PORT}`);
+  });
+}

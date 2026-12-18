@@ -3,558 +3,77 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>primordial-sim — Panel Cywilizacji</title>
-  <style>
-    :root {
-      --bg: #0f1117;
-      --panel: #171b24;
-      --panel-alt: #1e2430;
-      --border: #2a3242;
-      --text: #e6ebf5;
-      --muted: #93a0b8;
-      --accent: #f59e0b;
-      --accent-2: #38bdf8;
-      --ok: #22c55e;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      padding: 16px 24px;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 1.25rem;
-      letter-spacing: 0.02em;
-      color: var(--accent);
-    }
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: end;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-    input, select, button {
-      background: var(--panel-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.9rem;
-    }
-    button {
-      cursor: pointer;
-      font-weight: 600;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    button.primary {
-      background: var(--accent);
-      color: #111;
-      border-color: var(--accent);
-    }
-    button.primary:hover { filter: brightness(1.08); }
-    button:hover { border-color: var(--accent-2); }
-
-    main {
-      padding: 20px 24px;
-      max-width: 1480px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-      gap: 12px;
-    }
-    .kpi {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-    }
-    .kpi .label { font-size: 0.78rem; color: var(--muted); }
-    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
-    .kpi .sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.1fr 1fr;
-      gap: 20px;
-    }
-    @media (max-width: 1024px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .card h2 {
-      margin: 0;
-      font-size: 1rem;
-      color: var(--text);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .map-wrap {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-      align-items: flex-start;
-    }
-    canvas#worldMap {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #0b0e14;
-      cursor: crosshair;
-      max-width: 100%;
-    }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    .legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-
-    .inspector {
-      flex: 1;
-      min-width: 220px;
-      background: var(--panel-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 0.86rem;
-    }
-    .scroll-box {
-      max-height: 360px;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.85rem;
-    }
-    th, td {
-      text-align: left;
-      padding: 7px 8px;
-      border-bottom: 1px solid var(--border);
-    }
-    th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 600;
-    }
-    .badge.ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
-    .badge.lost { background: rgba(239, 68, 68, 0.16); color: #f87171; }
-    .badge.tier { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
-
-    .chronicle-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .chronicle-item {
-      background: var(--panel-alt);
-      border-left: 3px solid var(--accent);
-      padding: 8px 12px;
-      border-radius: 0 8px 8px 0;
-      font-size: 0.88rem;
-    }
-    .filter-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-  </style>
+  <title>primordial-sim — Kronika Cywilizacji</title>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>primordial-sim</h1>
-      <p>Emergentny symulator cywilizacji • Mapa 2D • Fizyka materiałów • Polska kronika</p>
+  <!-- Top HUD Bar -->
+  <header class="hud-bar">
+    <div class="hud-group">
+      <button id="menuBtn" type="button">☰ Menu</button>
+      <div class="hud-pill"><span id="hudDate">Rok 1 • Wiosna</span></div>
+      <div class="hud-pill"><span id="hudWeather">Pogodnie (12°C)</span></div>
+      <div class="hud-pill"><strong id="hudEra">Epoka 0</strong></div>
     </div>
-    <div class="controls">
-      <div class="field">
-        <label for="seedInput">Ziarno (seed)</label>
-        <input id="seedInput" type="text" value="sim-2" />
-      </div>
-      <div class="field">
-        <label for="yearsInput">Lata (1–250)</label>
-        <input id="yearsInput" type="number" min="1" max="250" value="80" style="width:90px" />
-      </div>
-      <div class="field">
-        <label for="modeSelect">Tryb</label>
-        <select id="modeSelect">
-          <option value="world" selected>Świat 2D (wiele osad)</option>
-          <option value="classic">Klasyczny (1 osada)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="langSelect" id="langLabel">Język</label>
-        <select id="langSelect">
-          <option value="pl">Polski (PL)</option>
-          <option value="en">English (EN)</option>
-        </select>
-      </div>
-      <button id="randomSeedBtn" type="button">Losuj seed</button>
-      <button id="runBtn" class="primary" type="button">Uruchom symulację</button>
+
+    <div class="hud-group">
+      <button class="speed-btn active" data-speed="paused" type="button">⏸</button>
+      <button class="speed-btn" data-speed="1x" type="button">1x</button>
+      <button class="speed-btn" data-speed="2x" type="button">2x</button>
+      <button class="speed-btn" data-speed="4x" type="button">4x</button>
+      <button id="stepSeasonBtn" type="button">+1 Pora</button>
+    </div>
+
+    <div class="hud-group">
+      <div class="hud-pill" id="hudPop">👥 8</div>
+      <div class="hud-pill" id="hudFood">🌾 0</div>
+      <div class="hud-pill" id="hudFuel">🪵 0</div>
+      <div class="hud-pill" id="hudGoals">🏆 0/5</div>
+      <button id="quickSaveBtn" type="button">💾</button>
+      <select id="langSelect">
+        <option value="pl">PL</option>
+        <option value="en">EN</option>
+      </select>
     </div>
   </header>
 
-  <main>
-    <section class="kpis" id="kpis"></section>
-
-    <section class="grid-2">
-      <div class="card">
-        <h2>
-          <span>Mapa Świata 2D (20×20)</span>
-          <span id="mapModeLabel" style="font-size:0.8rem;color:var(--muted)"></span>
-        </h2>
-        <div class="map-wrap">
-          <canvas id="worldMap" width="400" height="400"></canvas>
-          <div class="inspector" id="tileInspector">
-            Kliknij lub najedź na kafelek mapy, aby zobaczyć biom, zasoby i dane osady.
-          </div>
-        </div>
-        <div class="legend">
-          <span><i class="dot" style="background:#1e6f50"></i>Las</span>
-          <span><i class="dot" style="background:#5c8d4c"></i>Równina</span>
-          <span><i class="dot" style="background:#7d6b52"></i>Wzgórza</span>
-          <span><i class="dot" style="background:#4b5563"></i>Góry (rudy)</span>
-          <span><i class="dot" style="background:#2563eb"></i>Rzeka</span>
-          <span><i class="dot" style="background:#f59e0b;border-radius:50%"></i>Osada</span>
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left: Interactive Cartographic World Map -->
+    <section class="map-panel">
+      <div class="map-toolbar">
+        <strong class="serif" id="mapTitle">Mapa Kartograficzna Świata</strong>
+        <div class="hud-group">
+          <button id="zoomOutBtn" type="button">−</button>
+          <button id="zoomResetBtn" type="button">100%</button>
+          <button id="zoomInBtn" type="button">+</button>
         </div>
       </div>
-
-      <div class="card">
-        <h2>
-          <span>Dziedzictwo technologiczne (Tier 1–5)</span>
-          <span id="techCountLabel" style="font-size:0.8rem;color:var(--muted)"></span>
-        </h2>
-        <div class="scroll-box">
-          <table>
-            <thead>
-              <tr>
-                <th>Technologia</th>
-                <th>Tier</th>
-                <th>Rok</th>
-                <th>Odkrywca</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="techTableBody"></tbody>
-          </table>
-        </div>
+      <div class="map-canvas-wrap">
+        <canvas id="worldMap" width="520" height="520"></canvas>
+      </div>
+      <div class="ecology-bar" id="ecologyInspector">
+        Kliknij kafelek lub osadę na mapie, aby podejrzeć ekologię i relacje.
       </div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <h2>
-          <span>Kronika dziejów</span>
-          <div class="filter-row">
-            <input id="chronicleSearch" type="text" placeholder="Szukaj w kronice..." style="padding:4px 8px;font-size:0.8rem" />
-          </div>
-        </h2>
-        <div class="scroll-box chronicle-list" id="chronicleList"></div>
-      </div>
-
-      <div class="card">
-        <h2>
-          <span>Żywi mieszkańcy i role społeczne</span>
-          <span id="popCountLabel" style="font-size:0.8rem;color:var(--muted)"></span>
-        </h2>
-        <div class="scroll-box">
-          <table>
-            <thead>
-              <tr>
-                <th>Imię</th>
-                <th>Wiek</th>
-                <th>Rola</th>
-                <th>Stan</th>
-                <th>Przepisy</th>
-              </tr>
-            </thead>
-            <tbody id="popTableBody"></tbody>
-          </table>
-        </div>
-      </div>
+    <!-- Right: Parchment Chronicle, Directives, Codex, Clan -->
+    <section class="parchment-panel">
+      <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="chronicle" type="button" id="tabChronicleBtn">Kronika</button>
+        <button class="tab-btn" data-tab="directives" type="button" id="tabDirectivesBtn">Dyrektywy</button>
+        <button class="tab-btn" data-tab="codex" type="button" id="tabCodexBtn">Księga Odkryć</button>
+        <button class="tab-btn" data-tab="clan" type="button" id="tabClanBtn">Ród i Osadnicy</button>
+      </nav>
+      <div class="tab-content" id="tabContent"></div>
     </section>
   </main>
 
-  <script>
-    const BIOME_COLORS = {
-      forest: '#1e6f50',
-      plains: '#5c8d4c',
-      hills: '#7d6b52',
-      mountains: '#4b5563',
-      river: '#2563eb',
-    };
-    const BIOME_NAMES_PL = {
-      forest: 'Las',
-      plains: 'Równina',
-      hills: 'Wzgórza',
-      mountains: 'Góry',
-      river: 'Rzeka',
-    };
-    const ROLE_NAMES_PL = {
-      generalist: 'Osadnik',
-      hunter: 'Łowca',
-      smith: 'Kowal/Rzemieślnik',
-      farmer: 'Rolnik',
-      herbalist: 'Zielarz',
-      elder: 'Starszyzna',
-    };
+  <!-- Main Menu / New Game / Load Game Modal -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-box" id="modalBox"></div>
+  </div>
 
-    let currentData = null;
-    const langSelect = document.getElementById('langSelect');
-    langSelect.value = localStorage.getItem('primordial_lang') === 'en' ? 'en' : 'pl';
-    langSelect.addEventListener('change', () => {
-      localStorage.setItem('primordial_lang', langSelect.value);
-      runSim();
-    });
-
-    function applyStaticDictionary(dict) {
-      if (!dict) return;
-      document.getElementById('langLabel').textContent = dict.languageLabel;
-      document.querySelector('label[for="seedInput"]').textContent = dict.controls.seedLabel;
-      document.querySelector('label[for="yearsInput"]').textContent = dict.controls.yearsLabel;
-      document.querySelector('label[for="modeSelect"]').textContent = dict.controls.modeLabel;
-      const modeOpts = document.getElementById('modeSelect').options;
-      modeOpts[0].text = dict.controls.modeWorld;
-      modeOpts[1].text = dict.controls.modeClassic;
-      document.getElementById('runBtn').textContent = dict.controls.runButton;
-      if (dict.biomes) {
-        BIOME_NAMES_PL.forest = dict.biomes.forest;
-        BIOME_NAMES_PL.plains = dict.biomes.plains;
-        BIOME_NAMES_PL.hills = dict.biomes.hills;
-        BIOME_NAMES_PL.mountains = dict.biomes.mountains;
-        BIOME_NAMES_PL.river = dict.biomes.river;
-      }
-      if (dict.roles) {
-        Object.assign(ROLE_NAMES_PL, dict.roles);
-      }
-    }
-
-    async function runSim() {
-      const seed = document.getElementById('seedInput').value.trim() || 'sim-2';
-      const years = document.getElementById('yearsInput').value || '80';
-      const mode = document.getElementById('modeSelect').value || 'world';
-      const lang = langSelect.value || 'pl';
-      const btn = document.getElementById('runBtn');
-      btn.disabled = true;
-      btn.textContent = lang === 'en' ? 'Simulating...' : 'Symulowanie...';
-
-      try {
-        const res = await fetch(`/api/simulate?seed=${encodeURIComponent(seed)}&years=${encodeURIComponent(years)}&mode=${encodeURIComponent(mode)}&lang=${encodeURIComponent(lang)}`);
-        const data = await res.json();
-        currentData = data;
-        applyStaticDictionary(data.dictionary);
-        renderAll(data);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = currentData?.dictionary?.controls?.runButton || (lang === 'en' ? 'Run Simulation' : 'Uruchom symulację');
-      }
-    }
-
-    function renderAll(data) {
-      const { summary, dictionary: dict } = data;
-      const isEn = data.locale === 'en';
-      const statusColor = summary.survived ? 'var(--ok)' : 'var(--danger)';
-      const statusText = summary.survived
-        ? `${dict?.summary?.survived ?? 'Przetrwała'} (${summary.yearsSimulated} ${isEn ? 'yrs' : 'lat'})`
-        : `${dict?.summary?.extinctInYear ?? 'Wymarła'} (${summary.extinctionYear})`;
-
-      document.getElementById('kpis').innerHTML = `
-        <div class="kpi">
-          <div class="label">${dict?.summary?.status ?? 'Status'}</div>
-          <div class="val" style="color:${statusColor}">${statusText}</div>
-          <div class="sub">${dict?.summary?.dramaScore ?? 'Dramaturgia'}: ${summary.dramaScore}</div>
-        </div>
-        <div class="kpi">
-          <div class="label">${dict?.summary?.population ?? 'Populacja'}</div>
-          <div class="val">${summary.finalAlivePopulation} / ${summary.peakPopulation}</div>
-          <div class="sub">${isEn ? 'Alive / Peak' : 'Końcowa / Szczytowa'}</div>
-        </div>
-        <div class="kpi">
-          <div class="label">${dict?.summary?.era ?? 'Najwyższa epoka'}</div>
-          <div class="val">${summary.eraName || summary.eraNamePl}</div>
-          <div class="sub">Tier ${summary.highestTier}</div>
-        </div>
-        <div class="kpi">
-          <div class="label">${dict?.summary?.settlements ?? 'Osady aktywne'}</div>
-          <div class="val">${summary.activeSettlementsCount ?? 1}</div>
-          <div class="sub">${isEn ? 'Total founded' : 'Założone łącznie'}: ${summary.settlementsFoundedCount ?? 1}</div>
-        </div>
-        <div class="kpi">
-          <div class="label">${dict?.summary?.discoveries ?? 'Odkrycia'}</div>
-          <div class="val">${summary.technologiesLostCount} / ${summary.technologiesRediscoveredCount}</div>
-          <div class="sub">${isEn ? 'Lost / Rediscovered' : 'Utracone / Odzyskane'}</div>
-        </div>
-      `;
-
-      renderMap(data);
-      renderTechTable(data.discoveries);
-      renderChronicle(data.chronicleLines);
-      renderPopulation(data.alivePopulation);
-    }
-
-    function renderMap(data) {
-      const canvas = document.getElementById('worldMap');
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      if (!data.map) {
-        document.getElementById('mapModeLabel').textContent = 'Tryb klasyczny (brak mapy 2D)';
-        ctx.fillStyle = '#93a0b8';
-        ctx.font = '14px sans-serif';
-        ctx.fillText('Przełącz na tryb "Świat 2D", aby zobaczyć mapę.', 45, 200);
-        return;
-      }
-
-      document.getElementById('mapModeLabel').textContent = `${data.map.width}×${data.map.height} pól`;
-      const cellW = canvas.width / data.map.width;
-      const cellH = canvas.height / data.map.height;
-
-      for (const tile of data.map.tiles) {
-        ctx.fillStyle = BIOME_COLORS[tile.biome] || '#333';
-        ctx.fillRect(tile.x * cellW, tile.y * cellH, cellW - 0.5, cellH - 0.5);
-      }
-
-      for (const s of data.settlements) {
-        const cx = s.x * cellW + cellW / 2;
-        const cy = s.y * cellH + cellH / 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, cellW * 0.42, 0, Math.PI * 2);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#111827';
-        ctx.stroke();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.fillText(s.name, Math.min(canvas.width - 90, cx + 10), Math.max(14, cy + 4));
-      }
-    }
-
-    function inspectCoords(clientX, clientY) {
-      if (!currentData || !currentData.map) return;
-      const canvas = document.getElementById('worldMap');
-      const rect = canvas.getBoundingClientRect();
-      const x = Math.floor(((clientX - rect.left) / rect.width) * currentData.map.width);
-      const y = Math.floor(((clientY - rect.top) / rect.height) * currentData.map.height);
-      const tile = currentData.map.tiles.find((t) => t.x === x && t.y === y);
-      if (!tile) return;
-
-      const settlement = currentData.settlements.find((s) => s.x === x && s.y === y);
-      let html = `
-        <strong>Pole (${tile.x}, ${tile.y})</strong><br/>
-        Biom: <b>${BIOME_NAMES_PL[tile.biome] || tile.biome}</b><br/>
-        Żyzność: ${tile.fertility} • Drewno: ${tile.woodDensity}<br/>
-        Rudy: ${tile.oreRichness} • Piasek: ${tile.sandRichness}
-      `;
-      if (settlement) {
-        html += `<hr style="border-color:var(--border);margin:8px 0"/>
-          <strong style="color:var(--accent)">Osada: ${settlement.name}</strong><br/>
-          Założona: Rok ${settlement.foundedYear}<br/>
-          Schronienia: ${settlement.shelterCount} • Spichlerze: ${settlement.granaryCount}<br/>
-          Piec: ${settlement.hasKiln ? 'Tak' : 'Nie'} • Pismo: ${settlement.hasWrittenRecords ? 'Tak' : 'Nie'}
-        `;
-      }
-      document.getElementById('tileInspector').innerHTML = html;
-    }
-
-    document.getElementById('worldMap').addEventListener('mousemove', (e) => inspectCoords(e.clientX, e.clientY));
-    document.getElementById('worldMap').addEventListener('click', (e) => inspectCoords(e.clientX, e.clientY));
-
-    function renderTechTable(discoveries) {
-      const isEn = currentData?.locale === 'en';
-      document.getElementById('techCountLabel').textContent = `${discoveries.length} ${isEn ? 'discoveries' : 'odkryć'}`;
-      const tbody = document.getElementById('techTableBody');
-      tbody.innerHTML = discoveries.map((d) => `
-        <tr>
-          <td>${d.itemName || d.itemNamePl}</td>
-          <td><span class="badge tier">T${d.tier}</span></td>
-          <td>${isEn ? 'Yr' : 'Rok'} ${d.firstDiscoveredYear}</td>
-          <td>${d.firstDiscovererName}</td>
-          <td>${d.isCurrentlyKnown ? `<span class="badge ok">${isEn ? 'Known' : 'Znana'}</span>` : `<span class="badge lost">${isEn ? 'Lost' : 'Utracona'}</span>`}</td>
-        </tr>
-      `).join('');
-    }
-
-    function renderChronicle(lines) {
-      const isEn = currentData?.locale === 'en';
-      const q = document.getElementById('chronicleSearch').value.trim().toLowerCase();
-      const filtered = q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines;
-      document.getElementById('chronicleList').innerHTML = filtered.length > 0
-        ? filtered.map((l) => `<div class="chronicle-item">${l}</div>`).join('')
-        : `<div style="color:var(--muted)">${isEn ? 'No matching entries.' : 'Brak wpisów spełniających kryteria.'}</div>`;
-    }
-
-    function renderPopulation(pop) {
-      const isEn = currentData?.locale === 'en';
-      document.getElementById('popCountLabel').textContent = `${pop.length} ${isEn ? 'alive' : 'żywych'}`;
-      document.getElementById('popTableBody').innerHTML = pop.map((a) => `
-        <tr>
-          <td>${a.name}</td>
-          <td>${a.age} ${isEn ? 'yrs' : 'lat'}</td>
-          <td>${ROLE_NAMES_PL[a.role] || a.role}</td>
-          <td>${a.isSick ? `<span class="badge lost">${isEn ? 'Sick' : 'Chory'}</span>` : `<span class="badge ok">${isEn ? 'Healthy' : 'Zdrowy'}</span>`}</td>
-          <td>${a.knownRecipesCount}</td>
-        </tr>
-      `).join('');
-    }
-
-    document.getElementById('chronicleSearch').addEventListener('input', () => {
-      if (currentData) renderChronicle(currentData.chronicleLines);
-    });
-    document.getElementById('runBtn').addEventListener('click', runSim);
-    document.getElementById('randomSeedBtn').addEventListener('click', () => {
-      document.getElementById('seedInput').value = `saga-${Math.floor(Math.random() * 1000)}`;
-      runSim();
-    });
-
-    runSim();
-  </script>
+  <script src="/app.js"></script>
 </body>
 </html>
