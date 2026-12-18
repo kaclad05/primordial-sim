@@ -339,5 +339,35 @@ document.getElementById('quickSaveBtn').addEventListener('click', async () => {
 document.getElementById('encyclopediaBtn').addEventListener('click', () => {
   window.PrimordialTutorial?.openEncyclopediaModal(langSelect.value);
 });
+document.getElementById('audioBtn').addEventListener('click', () => {
+  window.PrimordialAudio?.openAudioSettingsModal(langSelect.value);
+});
+document.addEventListener('click', (e) => {
+  if (e.target.tagName === 'BUTTON') window.PrimordialAudio?.playUiClick();
+});
+
+let prevDiscCount = 0;
+let prevDeathCount = 0;
+const origRenderAll = renderAll;
+renderAll = function () {
+  origRenderAll();
+  if (!gameState) return;
+  window.PrimordialAudio?.updateWeatherAmbient(
+    gameState.summary.weather,
+    (gameState.biome?.activeFireTicks ?? 0) > 0,
+  );
+  const discCount = gameState.discoveries?.length ?? 0;
+  if (discCount > prevDiscCount && prevDiscCount > 0) {
+    const latest = gameState.discoveries[discCount - 1];
+    if (latest?.tier >= 3) window.PrimordialAudio?.playMetalForge();
+    else window.PrimordialAudio?.playDiscovery();
+  }
+  prevDiscCount = discCount;
+  const totalDeaths = (gameState.summary?.deathsSummary || []).reduce((s, d) => s + d.count, 0);
+  if (totalDeaths > prevDeathCount && prevDeathCount > 0) {
+    window.PrimordialAudio?.playDeathBell();
+  }
+  prevDeathCount = totalDeaths;
+};
 
 fetchState();

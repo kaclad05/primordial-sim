@@ -79,7 +79,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
 
 ### Faza 5: Dźwięk i atmosfera
 
-- [ ] **5.1. Silnik audio (Web Audio API)**
+- [x] **5.1. Silnik audio (Web Audio API)**
   ```text
   Dodaj lekki system audio oparty o Web Audio API z suwakami głośności (Master, Ambient, SFX) w ustawieniach.
   Podłącz proceduralne lub plikowe dźwięki pod kluczowe momenty: trzask ognia, ulewa/zamieć zależna od pogody, odkrycie nowej technologii, dźwięk wykuwania metalu, narodziny i dzwon żałobny, oraz kliknięcia UI.
