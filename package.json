@@ -8,6 +8,7 @@
     "sim": "tsx src/cli/index.ts",
     "benchmark": "tsx src/cli/benchmark.ts",
     "ui": "tsx src/ui/server.ts",
+    "start": "node dist/ui/server.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",
     "dist:win": "npm run build:desktop && electron-builder --win --x64",
     "dist:linux": "npm run build:desktop && electron-builder --linux --x64",
