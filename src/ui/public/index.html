@@ -228,6 +228,13 @@
           <option value="classic">Klasyczny (1 osada)</option>
         </select>
       </div>
+      <div class="field">
+        <label for="langSelect" id="langLabel">Język</label>
+        <select id="langSelect">
+          <option value="pl">Polski (PL)</option>
+          <option value="en">English (EN)</option>
+        </select>
+      </div>
       <button id="randomSeedBtn" type="button">Losuj seed</button>
       <button id="runBtn" class="primary" type="button">Uruchom symulację</button>
     </div>
@@ -339,56 +346,89 @@
     };
 
     let currentData = null;
+    const langSelect = document.getElementById('langSelect');
+    langSelect.value = localStorage.getItem('primordial_lang') === 'en' ? 'en' : 'pl';
+    langSelect.addEventListener('change', () => {
+      localStorage.setItem('primordial_lang', langSelect.value);
+      runSim();
+    });
+
+    function applyStaticDictionary(dict) {
+      if (!dict) return;
+      document.getElementById('langLabel').textContent = dict.languageLabel;
+      document.querySelector('label[for="seedInput"]').textContent = dict.controls.seedLabel;
+      document.querySelector('label[for="yearsInput"]').textContent = dict.controls.yearsLabel;
+      document.querySelector('label[for="modeSelect"]').textContent = dict.controls.modeLabel;
+      const modeOpts = document.getElementById('modeSelect').options;
+      modeOpts[0].text = dict.controls.modeWorld;
+      modeOpts[1].text = dict.controls.modeClassic;
+      document.getElementById('runBtn').textContent = dict.controls.runButton;
+      if (dict.biomes) {
+        BIOME_NAMES_PL.forest = dict.biomes.forest;
+        BIOME_NAMES_PL.plains = dict.biomes.plains;
+        BIOME_NAMES_PL.hills = dict.biomes.hills;
+        BIOME_NAMES_PL.mountains = dict.biomes.mountains;
+        BIOME_NAMES_PL.river = dict.biomes.river;
+      }
+      if (dict.roles) {
+        Object.assign(ROLE_NAMES_PL, dict.roles);
+      }
+    }
 
     async function runSim() {
       const seed = document.getElementById('seedInput').value.trim() || 'sim-2';
       const years = document.getElementById('yearsInput').value || '80';
       const mode = document.getElementById('modeSelect').value || 'world';
+      const lang = langSelect.value || 'pl';
       const btn = document.getElementById('runBtn');
       btn.disabled = true;
-      btn.textContent = 'Symulowanie...';
+      btn.textContent = lang === 'en' ? 'Simulating...' : 'Symulowanie...';
 
       try {
-        const res = await fetch(`/api/simulate?seed=${encodeURIComponent(seed)}&years=${encodeURIComponent(years)}&mode=${encodeURIComponent(mode)}`);
+        const res = await fetch(`/api/simulate?seed=${encodeURIComponent(seed)}&years=${encodeURIComponent(years)}&mode=${encodeURIComponent(mode)}&lang=${encodeURIComponent(lang)}`);
         const data = await res.json();
         currentData = data;
+        applyStaticDictionary(data.dictionary);
         renderAll(data);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Uruchom symulację';
+        btn.textContent = currentData?.dictionary?.controls?.runButton || (lang === 'en' ? 'Run Simulation' : 'Uruchom symulację');
       }
     }
 
     function renderAll(data) {
-      const { summary } = data;
+      const { summary, dictionary: dict } = data;
+      const isEn = data.locale === 'en';
       const statusColor = summary.survived ? 'var(--ok)' : 'var(--danger)';
-      const statusText = summary.survived ? `Przetrwała (${summary.yearsSimulated} lat)` : `Wymarła (Rok ${summary.extinctionYear})`;
+      const statusText = summary.survived
+        ? `${dict?.summary?.survived ?? 'Przetrwała'} (${summary.yearsSimulated} ${isEn ? 'yrs' : 'lat'})`
+        : `${dict?.summary?.extinctInYear ?? 'Wymarła'} (${summary.extinctionYear})`;
 
       document.getElementById('kpis').innerHTML = `
         <div class="kpi">
-          <div class="label">Status cywilizacji</div>
+          <div class="label">${dict?.summary?.status ?? 'Status'}</div>
           <div class="val" style="color:${statusColor}">${statusText}</div>
-          <div class="sub">Dramaturgia: ${summary.dramaScore} pkt</div>
+          <div class="sub">${dict?.summary?.dramaScore ?? 'Dramaturgia'}: ${summary.dramaScore}</div>
         </div>
         <div class="kpi">
-          <div class="label">Populacja</div>
+          <div class="label">${dict?.summary?.population ?? 'Populacja'}</div>
           <div class="val">${summary.finalAlivePopulation} / ${summary.peakPopulation}</div>
-          <div class="sub">Końcowa / Szczytowa</div>
+          <div class="sub">${isEn ? 'Alive / Peak' : 'Końcowa / Szczytowa'}</div>
         </div>
         <div class="kpi">
-          <div class="label">Najwyższa epoka</div>
-          <div class="val">${summary.eraNamePl}</div>
-          <div class="sub">Poziom ${summary.highestTier}</div>
+          <div class="label">${dict?.summary?.era ?? 'Najwyższa epoka'}</div>
+          <div class="val">${summary.eraName || summary.eraNamePl}</div>
+          <div class="sub">Tier ${summary.highestTier}</div>
         </div>
         <div class="kpi">
-          <div class="label">Osady na mapie</div>
+          <div class="label">${dict?.summary?.settlements ?? 'Osady aktywne'}</div>
           <div class="val">${summary.activeSettlementsCount ?? 1}</div>
-          <div class="sub">Założone łącznie: ${summary.settlementsFoundedCount ?? 1}</div>
+          <div class="sub">${isEn ? 'Total founded' : 'Założone łącznie'}: ${summary.settlementsFoundedCount ?? 1}</div>
         </div>
         <div class="kpi">
-          <div class="label">Pamięć pokoleniowa</div>
+          <div class="label">${dict?.summary?.discoveries ?? 'Odkrycia'}</div>
           <div class="val">${summary.technologiesLostCount} / ${summary.technologiesRediscoveredCount}</div>
-          <div class="sub">Utracone / Odzyskane</div>
+          <div class="sub">${isEn ? 'Lost / Rediscovered' : 'Utracone / Odzyskane'}</div>
         </div>
       `;
 
@@ -468,35 +508,38 @@
     document.getElementById('worldMap').addEventListener('click', (e) => inspectCoords(e.clientX, e.clientY));
 
     function renderTechTable(discoveries) {
-      document.getElementById('techCountLabel').textContent = `${discoveries.length} odkryć`;
+      const isEn = currentData?.locale === 'en';
+      document.getElementById('techCountLabel').textContent = `${discoveries.length} ${isEn ? 'discoveries' : 'odkryć'}`;
       const tbody = document.getElementById('techTableBody');
       tbody.innerHTML = discoveries.map((d) => `
         <tr>
-          <td>${d.itemNamePl}</td>
+          <td>${d.itemName || d.itemNamePl}</td>
           <td><span class="badge tier">T${d.tier}</span></td>
-          <td>Rok ${d.firstDiscoveredYear}</td>
+          <td>${isEn ? 'Yr' : 'Rok'} ${d.firstDiscoveredYear}</td>
           <td>${d.firstDiscovererName}</td>
-          <td>${d.isCurrentlyKnown ? '<span class="badge ok">Znana</span>' : '<span class="badge lost">Utracona</span>'}</td>
+          <td>${d.isCurrentlyKnown ? `<span class="badge ok">${isEn ? 'Known' : 'Znana'}</span>` : `<span class="badge lost">${isEn ? 'Lost' : 'Utracona'}</span>`}</td>
         </tr>
       `).join('');
     }
 
     function renderChronicle(lines) {
+      const isEn = currentData?.locale === 'en';
       const q = document.getElementById('chronicleSearch').value.trim().toLowerCase();
       const filtered = q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines;
       document.getElementById('chronicleList').innerHTML = filtered.length > 0
         ? filtered.map((l) => `<div class="chronicle-item">${l}</div>`).join('')
-        : '<div style="color:var(--muted)">Brak wpisów spełniających kryteria.</div>';
+        : `<div style="color:var(--muted)">${isEn ? 'No matching entries.' : 'Brak wpisów spełniających kryteria.'}</div>`;
     }
 
     function renderPopulation(pop) {
-      document.getElementById('popCountLabel').textContent = `${pop.length} żywych`;
+      const isEn = currentData?.locale === 'en';
+      document.getElementById('popCountLabel').textContent = `${pop.length} ${isEn ? 'alive' : 'żywych'}`;
       document.getElementById('popTableBody').innerHTML = pop.map((a) => `
         <tr>
           <td>${a.name}</td>
-          <td>${a.age} lat</td>
+          <td>${a.age} ${isEn ? 'yrs' : 'lat'}</td>
           <td>${ROLE_NAMES_PL[a.role] || a.role}</td>
-          <td>${a.isSick ? '<span class="badge lost">Chory</span>' : '<span class="badge ok">Zdrowy</span>'}</td>
+          <td>${a.isSick ? `<span class="badge lost">${isEn ? 'Sick' : 'Chory'}</span>` : `<span class="badge ok">${isEn ? 'Healthy' : 'Zdrowy'}</span>`}</td>
           <td>${a.knownRecipesCount}</td>
         </tr>
       `).join('');

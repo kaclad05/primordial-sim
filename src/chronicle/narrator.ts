@@ -1,4 +1,5 @@
-import type { CauseOfDeath, ChronicleEvent, Season } from '../types';
+import type { CauseOfDeath, ChronicleEvent, Locale, Season } from '../types';
+import { formatSeasonNarrativeEn } from './narratorEn';
 import {
   formatBirthLine,
   formatConflictLine,
@@ -41,7 +42,11 @@ export function formatSeasonNarrative(
   year: number,
   season: Season,
   events: ChronicleEvent[],
+  locale: Locale = 'pl',
 ): string[] {
+  if (locale === 'en') {
+    return formatSeasonNarrativeEn(year, season, events);
+  }
   const seasonEvents = sortSeasonEvents(
     events.filter(
       (e) =>

@@ -3,13 +3,22 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatChronicle, scoreDramaticInterest } from '../chronicle';
-import { CAUSE_OF_DEATH_PL, getEraNamePl } from '../chronicle/polish';
+import {
+  getCauseOfDeathName,
+  getDictionary,
+  getEraName,
+  getItemName,
+} from '../i18n';
 import { runSimulation } from '../simulation';
-import type { CauseOfDeath, SimulationMode } from '../types';
+import type { CauseOfDeath, Locale, SimulationMode } from '../types';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const HTML_PATH = join(__dirname, 'public', 'index.html');
 const PORT = Number(process.env.PORT ?? 4173);
+
+function parseLocale(raw: string | null): Locale {
+  return raw === 'en' ? 'en' : 'pl';
+}
 
 function handleSimulateApi(url: URL) {
   const seed = url.searchParams.get('seed')?.trim() || 'saga-11';
@@ -17,23 +26,28 @@ function handleSimulateApi(url: URL) {
   const years = Number.isFinite(yearsRaw) ? Math.min(250, Math.max(1, yearsRaw)) : 50;
   const modeParam = url.searchParams.get('mode');
   const mode: SimulationMode = modeParam === 'classic' ? 'classic' : 'world';
+  const locale = parseLocale(url.searchParams.get('lang'));
 
   const result = runSimulation({ seed, years, mode });
-  const chronicleLines = formatChronicle(result.events);
+  const chronicleLines = formatChronicle(result.events, locale);
   const dramaScore = scoreDramaticInterest(result);
 
   const deathsSummary = (Object.keys(result.summary.deathsByCause) as CauseOfDeath[]).map(
     (cause) => ({
       cause,
-      labelPl: CAUSE_OF_DEATH_PL[cause],
+      label: getCauseOfDeathName(cause, locale),
+      labelPl: getCauseOfDeathName(cause, 'pl'),
       count: result.summary.deathsByCause[cause] ?? 0,
     }),
   );
 
   return {
+    locale,
+    dictionary: getDictionary(locale),
     summary: {
       ...result.summary,
-      eraNamePl: getEraNamePl(result.summary.highestTier),
+      eraName: getEraName(result.summary.highestTier, locale),
+      eraNamePl: getEraName(result.summary.highestTier, 'pl'),
       dramaScore: Math.round(dramaScore * 10) / 10,
       deathsSummary,
     },
@@ -66,6 +80,7 @@ function handleSimulateApi(url: URL) {
     },
     discoveries: result.finalState.discoveries.map((d) => ({
       itemId: d.itemId,
+      itemName: getItemName(d.itemId, locale, d.itemNamePl),
       itemNamePl: d.itemNamePl,
       tier: d.tier,
       firstDiscoveredYear: d.firstDiscoveredYear,
@@ -105,6 +120,13 @@ function handleSimulateApi(url: URL) {
 
 const server = createServer((req, res) => {
   const reqUrl = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+
+  if (reqUrl.pathname === '/api/i18n') {
+    const locale = parseLocale(reqUrl.searchParams.get('lang'));
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ locale, dictionary: getDictionary(locale) }));
+    return;
+  }
 
   if (reqUrl.pathname === '/api/simulate') {
     try {

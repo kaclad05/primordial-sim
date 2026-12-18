@@ -1,0 +1,101 @@
+export const ITEM_NAME_EN: Record<string, string> = {
+  // Base materials (Tier 0)
+  stick: 'stick',
+  wood: 'timber',
+  sharp_stone: 'sharp stone',
+  flint: 'flint',
+  vine: 'plant fiber',
+  clay: 'raw clay',
+  berries: 'wild berries',
+  meat: 'raw meat',
+  hide: 'raw hide',
+  copper_ore: 'copper ore',
+  tin_ore: 'tin ore',
+  iron_ore: 'iron ore',
+  coal: 'coal',
+  bone: 'bone',
+  wild_grain: 'wild grain',
+  quartz_sand: 'quartz sand',
+  herbs: 'medicinal herbs',
+  milk: 'fresh milk',
+
+  // Tier 1
+  fire: 'hearth fire',
+  tinder: 'dry tinder',
+  cordage: 'twisted cordage',
+  cured_hide: 'cured leather',
+  hide_garment: 'fur cloak',
+  shelter_structure: 'timber shelter',
+  woven_basket: 'woven basket',
+  torch: 'pitch torch',
+  snare_trap: 'snare trap',
+  wooden_hoe: 'wooden hoe',
+  bound_haft: 'bound haft',
+  stone_spear: 'stone spear',
+  stone_axe: 'stone axe',
+  stone_knife: 'flint knife',
+  stone_pick: 'stone pick',
+  stone_hearth: 'stone hearth',
+  stone_quern: 'stone quern',
+  hunting_bow: 'hunting bow',
+  roasted_meat: 'roasted meat',
+  dried_berries: 'dried berries',
+  smoked_meat: 'smoked meat',
+  herbal_tea: 'herbal infusion',
+  herbal_poultice: 'herbal poultice',
+  bone_amulet: 'bone talisman',
+
+  // Tier 2
+  shaped_clay: 'shaped clay',
+  ceramic_vessel: 'fired pottery',
+  charcoal: 'charcoal',
+  leather_bellows: 'leather bellows',
+  kiln_furnace: 'kiln furnace',
+  flour: 'stone-ground flour',
+  bread_dough: 'bread dough',
+  bread: 'hearth bread',
+  hearty_stew: 'hearty stew',
+  fermented_berries: 'fermented berry brew',
+  cheese: 'aged cheese',
+  granary_structure: 'granary',
+  whetstone: 'whetstone',
+
+  // Tier 3
+  copper_ingot: 'copper ingot',
+  tin_ingot: 'tin ingot',
+  bronze_ingot: 'bronze ingot',
+  copper_axe: 'copper axe',
+  copper_spear: 'copper spear',
+  bronze_axe: 'bronze axe',
+  bronze_spear: 'bronze spear',
+  bronze_pick: 'bronze pickaxe',
+  bronze_blade: 'bronze blade',
+
+  // Tier 4
+  iron_bloom: 'iron bloom',
+  steel_ingot: 'steel ingot',
+  iron_axe: 'iron axe',
+  iron_spear: 'iron spear',
+  iron_pick: 'iron pickaxe',
+  iron_blade: 'iron blade',
+  steel_axe: 'steel axe',
+  steel_blade: 'steel blade',
+
+  // Tier 5
+  dressed_stone: 'dressed stone',
+  lime_mortar: 'lime mortar',
+  stone_building: 'stone hall',
+  wheeled_cart: 'wheeled cart',
+  glass_vessel: 'glass vessel',
+  glass_beads: 'glass beads',
+  oil_lamp: 'oil lamp',
+  stylus: 'bone stylus',
+  clay_tablet: 'inscribed clay tablet',
+  leather_scroll: 'leather scroll',
+};
+
+export function getEnglishItemName(itemId: string): string {
+  const known = ITEM_NAME_EN[itemId];
+  if (known) return known;
+  return itemId.replace(/_/g, ' ');
+}

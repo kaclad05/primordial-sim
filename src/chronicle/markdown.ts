@@ -1,4 +1,4 @@
-import type { CauseOfDeath, ChronicleEvent, Season, SimulationResult } from '../types';
+import type { CauseOfDeath, ChronicleEvent, Locale, Season, SimulationResult } from '../types';
 import { formatSeasonNarrative } from './narrator';
 import {
   CAUSE_OF_DEATH_PL,
@@ -59,12 +59,12 @@ function groupEventsBySeason(events: readonly ChronicleEvent[]): SeasonGroup[] {
  * Grupuje chronologicznie zdarzenia według (rok, pora roku) i generuje
  * przefiltrowane, zsyntetyzowane wpisy kroniki w języku polskim.
  */
-export function formatChronicle(events: ChronicleEvent[]): string[] {
+export function formatChronicle(events: ChronicleEvent[], locale: Locale = 'pl'): string[] {
   const groups = groupEventsBySeason(events);
   const lines: string[] = [];
 
   for (const group of groups) {
-    const narrative = formatSeasonNarrative(group.year, group.season, group.events);
+    const narrative = formatSeasonNarrative(group.year, group.season, group.events, locale);
     lines.push(...narrative);
   }
 

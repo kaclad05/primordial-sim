@@ -49,7 +49,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
 
 ### Faza 3: Dwujęzyczność (EN + PL) — obowiązkowa na Steam
 
-- [ ] **3.1. Architektura i18n + tłumaczenie gry na angielski**
+- [x] **3.1. Architektura i18n + tłumaczenie gry na angielski**
   ```text
   Wydziel wszystkie teksty UI, nazwy przedmiotów, zdarzeń, ról społecznych i opisów epok do warstwy i18n (PL + EN).
   Zadbaj o to, żeby angielski narrator kroniki miał taki sam literacki, klimatyczny styl jak polski (bez dosłownego tłumaczenia maszynowego), a język można było przełączać w menu gry.
