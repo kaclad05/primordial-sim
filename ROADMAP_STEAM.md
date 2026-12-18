@@ -95,7 +95,7 @@ Zamiast kopiować długie prompty, w nowej rozmowie na dowolnym koncie Google mo
   Upewnij się, że gra uruchamia się w trybie pełnoekranowym/okienkowym bez widocznej przeglądarki, zapisy trafiają do standardowego katalogu danych użytkownika, a aplikacja działa w pełni offline. /plan
   ```
 
-- [ ] **6.2. Integracja ze Steamworks (Osiągnięcia + Steam Cloud)**
+- [x] **6.2. Integracja ze Steamworks (Osiągnięcia + Steam Cloud)**
   ```text
   Dodaj warstwę integracji Steamworks (np. steamworks.js z bezpiecznym fallbackiem offline, gdy Steam nie jest uruchomiony).
   Zdefiniuj i podepnij 15–20 sensownych osiągnięć Steam (np. Pierwszy Ogień, Epoka Brązu, Epoka Stali, Pismo i Archiwa, Przetrwanie 100/500 lat, Udomowienie Stada, Odzyskanie Utraconej Wiedzy) oraz synchronizację zapisów ze Steam Cloud.

@@ -20,6 +20,7 @@ import {
   type InteractiveSimulationSession,
   SimulationEngine,
 } from '../simulation';
+import { type SteamworksAdapter, createSteamworksAdapter } from '../steam';
 import type {
   AgentRole,
   CauseOfDeath,
@@ -42,10 +43,14 @@ export interface NewGameParams {
 
 export class UiSessionManager {
   private readonly storage: FileSystemSaveStorage;
+  private readonly steam: SteamworksAdapter;
   private activeSession: InteractiveSimulationSession | null = null;
 
   constructor(saveDir: string = join(process.cwd(), '.primordial-saves')) {
     this.storage = new FileSystemSaveStorage(saveDir);
+    this.steam = createSteamworksAdapter({
+      cloudFallbackDir: join(saveDir, 'steam_cloud'),
+    });
   }
 
   startNewGame(params: NewGameParams): ReturnType<UiSessionManager['buildSnapshot']> {
@@ -120,6 +125,7 @@ export class UiSessionManager {
     if (!this.activeSession) throw new Error('Brak aktywnej sesji gry do zapisania.');
     const save = exportSaveGame(this.activeSession, slotId, namePl);
     this.storage.saveSlot(save);
+    this.steam.syncCloudSave(slotId, JSON.stringify(save));
     return save.metadata;
   }
 
@@ -136,6 +142,7 @@ export class UiSessionManager {
 
   buildSnapshot(locale: Locale = 'pl') {
     const session = this.activeSession!;
+    this.steam.evaluateSessionAchievements(session);
     const state = session.getState();
     const summary = session.getSummary();
     const progress = session.getEpochProgress();
@@ -151,6 +158,7 @@ export class UiSessionManager {
     return {
       locale,
       dictionary: getDictionary(locale),
+      unlockedAchievements: this.steam.getUnlockedAchievements(),
       speed: session.getSpeed(),
       isPaused: session.isPaused(),
       isPausedForDilemma: session.isPausedForDilemma(),
