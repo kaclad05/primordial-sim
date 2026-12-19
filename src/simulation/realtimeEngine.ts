@@ -1,5 +1,6 @@
 import type { Agent, DayPhase, WorldState } from '../types';
 import { type AgentAction, executeAgentDecision, planAgentDecision } from './ai';
+import { hasAnyFoodAvailable } from './ai/inputs';
 import { applyAgentPhysiologyAndAging } from './physiology';
 import { handleSocialInteractions } from './social';
 import { processHealthAndDiseases } from './society';
@@ -12,17 +13,34 @@ export const REALTIME_DAYS_PER_SEASON = 5;
 export const REALTIME_TICKS_PER_SEASON = MICRO_TICKS_PER_DAY * REALTIME_DAYS_PER_SEASON;
 export const REALTIME_START_MINUTE = 360; // 06:00
 
-const CAMP_ZONES: Record<string, { x: number; y: number }> = {
-  rest: { x: 22, y: 26 },
-  eat: { x: 48, y: 48 },
-  warm_up: { x: 52, y: 52 },
-  craft_known: { x: 40, y: 66 },
-  sharpen_tool: { x: 44, y: 70 },
-  experiment: { x: 58, y: 64 },
-  forage: { x: 82, y: 28 },
-  hunt: { x: 86, y: 20 },
-  mine: { x: 80, y: 78 },
-};
+function resolveZoneTarget(action: AgentAction, state: WorldState): { x: number; y: number } {
+  const b = state.biome;
+  const hasFire = b.activeFireTicks > 0;
+  const hasShelter = b.shelterCount > 0;
+  const hasWorkshop = b.communalStore.length > 0 || b.hasKiln;
+  const hasMine =
+    (b.stocks['copper_ore'] ?? 0) + (b.stocks['tin_ore'] ?? 0) + (b.stocks['iron_ore'] ?? 0) + (b.stocks['coal'] ?? 0) > 0;
+
+  switch (action) {
+    case 'rest':
+      return hasShelter ? { x: 20, y: 22 } : { x: 46, y: 46 };
+    case 'eat':
+      return hasFire ? { x: 50, y: 48 } : { x: 66, y: 34 };
+    case 'warm_up':
+      return hasFire ? { x: 50, y: 48 } : hasShelter ? { x: 20, y: 22 } : { x: 48, y: 48 };
+    case 'craft_known':
+    case 'sharpen_tool':
+      return hasWorkshop ? { x: 40, y: 68 } : { x: 48, y: 55 };
+    case 'experiment':
+      return hasFire ? { x: 54, y: 52 } : { x: 54, y: 58 };
+    case 'forage':
+      return { x: 75, y: 29 };
+    case 'hunt':
+      return { x: 86, y: 20 };
+    case 'mine':
+      return hasMine ? { x: 84, y: 76 } : { x: 70, y: 76 };
+  }
+}
 
 const ACTION_DURATION_TICKS: Record<AgentAction, number> = {
   eat: 20, // 20 min
@@ -36,25 +54,49 @@ const ACTION_DURATION_TICKS: Record<AgentAction, number> = {
   hunt: 160, // 2h 40m
 };
 
-function getActionLabels(action: AgentAction, isNightSleep: boolean): { pl: string; en: string } {
+function getActionLabels(action: AgentAction, isNightSleep: boolean, state: WorldState): { pl: string; en: string } {
+  const hasFire = state.biome.activeFireTicks > 0;
+  const hasShelter = state.biome.shelterCount > 0;
+  const hasWorkshop = state.biome.communalStore.length > 0 || state.biome.hasKiln;
+  const hasMine =
+    (state.biome.stocks['copper_ore'] ?? 0) +
+      (state.biome.stocks['tin_ore'] ?? 0) +
+      (state.biome.stocks['iron_ore'] ?? 0) +
+      (state.biome.stocks['coal'] ?? 0) >
+    0;
+
   if (action === 'rest' && isNightSleep) {
-    return { pl: 'Śpi w schronieniu', en: 'Sleeping in shelter' };
+    return hasShelter
+      ? { pl: 'Śpi w schronieniu', en: 'Sleeping in shelter' }
+      : { pl: 'Śpi pod gołym niebem', en: 'Sleeping outdoors' };
   }
   switch (action) {
     case 'eat':
-      return { pl: 'Je posiłek przy ognisku', en: 'Eating by the hearth' };
+      return hasFire
+        ? { pl: 'Je posiłek przy ognisku', en: 'Eating by the hearth' }
+        : { pl: 'Je zebrane zapasy', en: 'Eating raw rations' };
     case 'warm_up':
-      return { pl: 'Grzeje się przy ogniu', en: 'Warming by the fire' };
+      return hasFire
+        ? { pl: 'Grzeje się przy ogniu', en: 'Warming by the fire' }
+        : hasShelter
+          ? { pl: 'Rozgrzewa się w schronieniu', en: 'Warming in shelter' }
+          : { pl: 'Kuli się z zimna (brak ognia)', en: 'Huddling from cold (no fire)' };
     case 'rest':
-      return { pl: 'Odpoczywa w obozie', en: 'Resting in camp' };
+      return hasShelter
+        ? { pl: 'Odpoczywa w schronieniu', en: 'Resting in shelter' }
+        : { pl: 'Odpoczywa na polanie', en: 'Resting in clearing' };
     case 'forage':
       return { pl: 'Zbiera drewno i jagody', en: 'Foraging wood & berries' };
     case 'hunt':
       return { pl: 'Poluje w dziczy', en: 'Hunting game' };
     case 'mine':
-      return { pl: 'Wydobywa kamień i rudę', en: 'Mining stone & ore' };
+      return hasMine
+        ? { pl: 'Wydobywa kamień i rudę', en: 'Mining stone & ore' }
+        : { pl: 'Zbiera krzemień, kamień i glinę', en: 'Gathering flint, stone & clay' };
     case 'craft_known':
-      return { pl: 'Wyrabia narzędzia/przedmioty', en: 'Crafting gear' };
+      return hasWorkshop
+        ? { pl: 'Wyrabia narzędzia w warsztacie', en: 'Crafting gear at workshop' }
+        : { pl: 'Wytwarza ręcznie na polanie', en: 'Hand-crafting in clearing' };
     case 'sharpen_tool':
       return { pl: 'Ostrzy narzędzie na osełce', en: 'Sharpening a tool' };
     case 'experiment':
@@ -220,7 +262,8 @@ export function runRealtimeMicroTick(
     const agent = aliveAtStart[i]!;
     stepAgentMovement(agent);
 
-    const emergencyEat = agent.hunger >= 75 && agent.currentAction !== 'eat';
+    const canEatNow = hasAnyFoodAvailable(agent, cache);
+    const emergencyEat = canEatNow && agent.hunger >= 75 && agent.currentAction !== 'eat';
     const emergencyWarm = agent.warmth <= 22 && agent.currentAction !== 'warm_up';
 
     if (!agent.currentAction || (agent.actionTicksRemaining ?? 0) <= 0 || emergencyEat || emergencyWarm) {
@@ -232,8 +275,8 @@ export function runRealtimeMicroTick(
 
       const isNightSleep = plan.action === 'rest' && state.dayPhase === 'night';
       const duration = isNightSleep ? 360 : ACTION_DURATION_TICKS[plan.action];
-      const labels = getActionLabels(plan.action, isNightSleep);
-      const zone = CAMP_ZONES[plan.action] ?? { x: 50, y: 50 };
+      const labels = getActionLabels(plan.action, isNightSleep, state);
+      const zone = resolveZoneTarget(plan.action, state);
 
       agent.currentAction = plan.action;
       agent.actionLabelPl = labels.pl;
@@ -241,8 +284,8 @@ export function runRealtimeMicroTick(
       agent.actionRecipeId = plan.craftRecipeId;
       agent.actionTotalTicks = duration;
       agent.actionTicksRemaining = duration;
-      agent.campTargetX = zone.x + Math.round(rng.range(-6, 6));
-      agent.campTargetY = zone.y + Math.round(rng.range(-6, 6));
+      agent.campTargetX = zone.x + Math.round(rng.range(-5, 5));
+      agent.campTargetY = zone.y + Math.round(rng.range(-5, 5));
     }
 
     // Gradual tick-by-tick energy/rest updates so the player sees live changes every minute
@@ -280,7 +323,7 @@ export function runRealtimeMicroTick(
         huntingBand,
       );
     }
-    const labels = getActionLabels(item.action, item.action === 'rest' && state.dayPhase === 'night');
+    const labels = getActionLabels(item.action, item.action === 'rest' && state.dayPhase === 'night', state);
     appendDailyLog(item.agent, state, item.action, labels.pl, labels.en);
     item.agent.currentAction = undefined;
   }

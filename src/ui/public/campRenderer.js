@@ -137,14 +137,14 @@
 
   function drawWoodPile(ctx, x, y, stickCount, woodCount, selected) {
     drawSelectionRing(ctx, x, y, 22, selected);
+    const total = stickCount + woodCount;
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillStyle = 'rgba(0,0,0,0.20)';
     ctx.beginPath();
     ctx.ellipse(0, 8, 16, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Stacked logs/sticks
-    const logs = Math.min(6, Math.max(2, Math.ceil((stickCount + woodCount) / 8)));
+    const logs = total <= 0 ? 0 : Math.min(6, Math.max(1, Math.ceil(total / 8)));
     for (let i = 0; i < logs; i++) {
       const lx = -10 + (i % 3) * 7;
       const ly = 3 - Math.floor(i / 3) * 5;
@@ -157,7 +157,7 @@
       ctx.stroke();
     }
     ctx.restore();
-    drawObjectLabel(ctx, x, y + 13, `🪵 ${stickCount + woodCount}`);
+    drawObjectLabel(ctx, x, y + 13, `🪵 ${total}`);
   }
 
   function drawStoneOutcrop(ctx, x, y, stoneCount, flintCount, clayCount, selected) {
@@ -684,10 +684,10 @@
     const shelters = Math.min(5, b.shelterCount ?? 0);
     const stones = Math.min(3, b.stoneBuildingCount ?? 0);
     const storeCount = (b.communalStoreSummary || []).reduce((s, it) => s + it.count, 0);
-    const hasWorkshop = storeCount > 0 || b.hasKiln || (gameState.discoveries || []).length >= 3;
+    const hasWorkshop = storeCount > 0 || Boolean(b.hasKiln);
     const oreTotal = (stocks.copper_ore || 0) + (stocks.tin_ore || 0) + (stocks.iron_ore || 0);
-    const hasMine = oreTotal > 0 || (stocks.coal || 0) > 0 || discIds.has('stone_pickaxe') || discIds.has('bronze_pickaxe') || discIds.has('iron_pickaxe');
-    const hasFarm = (stocks.wild_grain || 0) > 0 || discIds.has('wooden_hoe') || discIds.has('flour') || discIds.has('stone_quern');
+    const hasMine = oreTotal > 0 || (stocks.coal || 0) > 0;
+    const hasFarm = (b.plantedCrops ?? 0) > 0;
 
     const hitObjects = [];
 

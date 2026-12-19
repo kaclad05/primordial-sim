@@ -196,4 +196,31 @@ describe('InteractiveSimulationSession', () => {
     session.stepDay();
     expect(session.getState().dayInSeason).toBe(dayBefore + 1);
   });
+
+  it('enforces strict causality: hungry villagers forage/hunt when food is zero and labels match actual camp state', () => {
+    const session = new SimulationEngine({ years: 5, seed: 'causality-check' }).createSession({
+      scale: 'realtime',
+      enableDilemmas: false,
+      initialSpeed: '1x',
+    });
+    const state = session.getState();
+    state.biome.stocks.berries = 0;
+    state.biome.stocks.meat = 0;
+    state.biome.stocks.wild_grain = 0;
+    state.biome.communalStore = [];
+    state.biome.activeFireTicks = 0;
+    state.biome.shelterCount = 0;
+
+    const firstAlive = state.population.find((a) => a.status === 'alive')!;
+    firstAlive.hunger = 82;
+    firstAlive.currentAction = undefined;
+
+    session.stepTick();
+    expect(firstAlive.currentAction).not.toBe('eat');
+    expect(['forage', 'hunt', 'warm_up', 'rest', 'experiment', 'mine', 'craft_known']).toContain(
+      firstAlive.currentAction,
+    );
+    expect(firstAlive.actionLabelPl).not.toContain('przy ogniu');
+    expect(firstAlive.actionLabelPl).not.toContain('w schronieniu');
+  });
 });
