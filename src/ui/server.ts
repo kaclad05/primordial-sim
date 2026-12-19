@@ -186,6 +186,21 @@ export function createUiServer(saveDir?: string) {
         res.end(readFileSync(join(PUBLIC_DIR, 'mapRenderer.js'), 'utf8'));
         return;
       }
+      if (reqUrl.pathname === '/campAssets.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'campAssets.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/campPawns.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'campPawns.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/pawnInspector.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'pawnInspector.js'), 'utf8'));
+        return;
+      }
       if (reqUrl.pathname === '/campRenderer.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'campRenderer.js'), 'utf8'));

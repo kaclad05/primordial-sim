@@ -22,6 +22,7 @@ import {
 } from '../simulation';
 import { type SteamworksAdapter, createSteamworksAdapter } from '../steam';
 import { isDemoLimitReached, isSteamDemoMode } from './demoAndLogging';
+import { buildMainCampEcology, mapAlivePopulationSnapshot } from './snapshotBuilder';
 import { buildFullTechCatalog } from './techCatalog';
 import type {
   AgentRole,
@@ -321,35 +322,8 @@ export class UiSessionManager {
         requiresFire: d.recipe.requiredHeat > 0,
         requiresKiln: d.recipe.requiredHeat >= 900,
       })),
-      alivePopulation: state.population
-        .filter((a) => a.status === 'alive')
-        .map((a) => ({
-          id: a.id,
-          name: a.name,
-          age: Math.floor(a.age),
-          gender: a.gender,
-          role: a.role ?? 'generalist',
-          health: Math.round(a.health),
-          hunger: Math.round(a.hunger),
-          warmth: Math.round(a.warmth),
-          energy: Math.round(a.energy),
-          isSick: Boolean(a.isSick),
-          settlementId: a.settlementId ?? DEFAULT_SETTLEMENT_ID,
-          traits: a.traits,
-          knownRecipesCount: a.knownRecipes.length,
-          currentAction: a.currentAction ?? null,
-          actionLabel: locale === 'en' ? (a.actionLabelEn ?? '') : (a.actionLabelPl ?? ''),
-          actionTicksRemaining: a.actionTicksRemaining ?? 0,
-          actionTotalTicks: a.actionTotalTicks ?? 0,
-          campX: a.campX ?? 50,
-          campY: a.campY ?? 50,
-          dailyLog: (a.dailyLog ?? []).map((entry) => ({
-            day: entry.day,
-            timeStr: entry.timeStr,
-            action: entry.action,
-            label: locale === 'en' ? entry.labelEn : entry.labelPl,
-          })),
-        })),
+      mainCampEcology: buildMainCampEcology(state),
+      alivePopulation: mapAlivePopulationSnapshot(state, locale, DEFAULT_SETTLEMENT_ID),
       chronicleLines: chronicleLines.slice(-150),
     };
   }

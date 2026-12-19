@@ -57,11 +57,13 @@
           <button id="viewWorldBtn" type="button">🗺️ Mapa Świata</button>
         </div>
         <div class="hud-group">
+          <button id="followNpcBtn" type="button" title="Śledź wybranego osadnika">🎯</button>
           <button id="zoomOutBtn" type="button">−</button>
           <button id="zoomResetBtn" type="button">100%</button>
           <button id="zoomInBtn" type="button">+</button>
         </div>
       </div>
+      <div class="colonist-bar" id="colonistBar"></div>
       <div class="map-canvas-wrap">
         <canvas id="worldMap" width="520" height="520"></canvas>
         <div class="map-tooltip hidden" id="mapTooltip"></div>
@@ -89,7 +91,10 @@
   </div>
 
   <script src="/mapRenderer.js"></script>
+  <script src="/campAssets.js"></script>
+  <script src="/campPawns.js"></script>
   <script src="/campRenderer.js"></script>
+  <script src="/pawnInspector.js"></script>
   <script src="/tutorial.js"></script>
   <script src="/audio.js"></script>
   <script src="/chronicle.js"></script>

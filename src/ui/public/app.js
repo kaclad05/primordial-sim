@@ -5,6 +5,7 @@ const camera = { zoom: 1, panX: 0, panY: 0 };
 let selectedSettlementId = 'settlement-0';
 let selectedAgentId = null;
 let selectedObjectId = null;
+let followNpc = false;
 let timerId = null;
 
 const langSelect = document.getElementById('langSelect');
@@ -165,6 +166,16 @@ function renderObjectInspector(el, objectId) {
         ((b.archiveRecords || []).length ? ` (${b.archiveRecords.slice(0, 5).map((r) => r.itemName).join(', ')})` : ''),
       hint: isEn ? 'Protects technologies from being lost when elders die.' : 'Chroni wiedzę przed utratą po śmierci starszyzny.',
     },
+    wildlife: {
+      title: isEn ? '🦌 Wild Game Herd' : '🦌 Dzika Zwierzyna Łowna',
+      detail: `${isEn ? 'Density' : 'Gęstość populacji'}: ${Math.round((gameState.mainCampEcology?.wildlifeDensity ?? 0.8) * 100)}% • ${isEn ? 'Biome' : 'Biom'}: ${gameState.dictionary.biomes[gameState.mainCampEcology?.biome] || gameState.mainCampEcology?.biome || '—'}`,
+      hint: isEn ? 'Depleted by overhunting; regenerates in spring & summer.' : 'Maleje od intensywnych polowań; odradza się wiosną i latem.',
+    },
+    river: {
+      title: isEn ? '💧 Flowing River' : '💧 Rzeka i Brzeg',
+      detail: `${isEn ? 'Soil fertility bonus' : 'Bonus żyzności gleby'}: +${Math.round((gameState.mainCampEcology?.fertility ?? 0.8) * 100)}% • ${isEn ? 'Sand/Clay' : 'Piasek/Glina'}: ${(stocks.quartz_sand || 0) + (stocks.clay || 0)}`,
+      hint: isEn ? 'Protects crops from drought and supplies clay & quartz sand.' : 'Chroni uprawy przed suszą oraz dostarcza gliny i piasku.',
+    },
   };
   const info = entries[objectId];
   if (!info) return false;
@@ -181,36 +192,41 @@ function renderObjectInspector(el, objectId) {
 function renderNpcBottomInspector() {
   const el = document.getElementById('ecologyInspector');
   if (!gameState || leftViewMode !== 'camp') return;
+
+  window.PrimordialPawnInspector?.renderColonistBar(gameState, selectedAgentId, (id) => {
+    selectedAgentId = id;
+    selectedObjectId = null;
+    renderMap();
+    renderNpcBottomInspector();
+    if (activeTab === 'clan') renderTab();
+  });
+
   if (selectedObjectId && renderObjectInspector(el, selectedObjectId)) return;
 
-  const isEn = gameState.locale === 'en';
   const pop = gameState.alivePopulation || [];
   const agent = pop.find((a) => a.id === selectedAgentId) || pop[0];
   if (!agent) return;
   selectedAgentId = agent.id;
 
-  const pct = agent.actionTotalTicks > 0
-    ? Math.round(((agent.actionTotalTicks - agent.actionTicksRemaining) / agent.actionTotalTicks) * 100)
-    : 0;
-  const remMin = agent.actionTicksRemaining || 0;
-  const taskText = agent.actionLabel
-    ? `${agent.actionLabel} (${pct}% • ~${remMin}m)`
-    : (isEn ? 'Deciding next task...' : 'Wybiera kolejną czynność...');
-
-  el.innerHTML = `
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
-      <strong>👁️ ${agent.name} (${agent.age} ${isEn ? 'y' : 'l'}, ${gameState.dictionary.roles[agent.role] || agent.role})</strong>
-      <span style="color:#e5b853">${taskText}</span>
-    </div>
-    <div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">
-      ${isEn ? 'Hunger' : 'Głód'}: ${agent.hunger}/100 • ${isEn ? 'Energy' : 'Sen/Energia'}: ${agent.energy}/100 • ${isEn ? 'Warmth' : 'Ciepło'}: ${agent.warmth}/100 • ${isEn ? 'Health' : 'Zdrowie'}: ${agent.health}%
-    </div>
-  `;
+  if (window.PrimordialPawnInspector) {
+    window.PrimordialPawnInspector.renderPawnInspector(el, agent, gameState);
+    return;
+  }
 }
 
 function renderMap(timeMs = performance.now()) {
   const canvas = document.getElementById('worldMap');
   if (leftViewMode === 'camp') {
+    if (followNpc && selectedAgentId && gameState) {
+      const target = (gameState.alivePopulation || []).find((a) => a.id === selectedAgentId);
+      if (target) {
+        const pos = window.PrimordialCampPawns?.getSmoothCampCoords(target) || { x: target.campX ?? 50, y: target.campY ?? 50 };
+        const desiredPanX = (canvas.width / 2 - (pos.x / 100) * canvas.width) * camera.zoom;
+        const desiredPanY = (canvas.height / 2 - (pos.y / 100) * canvas.height) * camera.zoom;
+        camera.panX += (desiredPanX - camera.panX) * 0.12;
+        camera.panY += (desiredPanY - camera.panY) * 0.12;
+      }
+    }
     window.PrimordialCampRenderer.renderCampView(canvas, gameState, selectedAgentId, selectedObjectId, timeMs, camera);
   } else {
     window.PrimordialMapRenderer.renderWorldMap2D(
@@ -369,6 +385,11 @@ function setZoom(nextZoom) {
   document.getElementById('zoomResetBtn').textContent = `${Math.round(camera.zoom * 100)}%`;
   renderMap();
 }
+document.getElementById('followNpcBtn')?.addEventListener('click', (e) => {
+  followNpc = !followNpc;
+  e.currentTarget.classList.toggle('active', followNpc);
+  if (followNpc && camera.zoom < 1.5) setZoom(1.6);
+});
 document.getElementById('zoomInBtn').addEventListener('click', () => setZoom(camera.zoom + 0.25));
 document.getElementById('zoomOutBtn').addEventListener('click', () => setZoom(camera.zoom - 0.25));
 document.getElementById('zoomResetBtn').addEventListener('click', () => {

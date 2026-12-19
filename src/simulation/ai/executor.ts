@@ -12,6 +12,7 @@ import {
   sharpenToolWithWhetstone,
   storeCraftedItem,
 } from '../world';
+import { addAgentThought } from '../mood';
 import { ensureAgentExperience, updateAgentRole } from '../society';
 import { pickExperimentCandidate } from './experiment';
 import { executeGatherActions } from './gatherAndFeed';
@@ -39,6 +40,20 @@ export function executeAgentDecision(
       const ate = eatBestFoodOnce(agent, ctx);
       if (ate && agent.hunger > 38) {
         eatBestFoodOnce(agent, ctx);
+      }
+      if (ate) {
+        const dur = state.dayInSeason !== undefined ? 360 : 2;
+        addAgentThought(
+          agent,
+          {
+            id: 'ate_meal',
+            labelPl: state.biome.activeFireTicks > 0 ? 'Zjadł ciepły posiłek' : 'Najadł się zapasami',
+            labelEn: state.biome.activeFireTicks > 0 ? 'Ate by the fire' : 'Ate raw rations',
+            delta: state.biome.activeFireTicks > 0 ? +6 : +2,
+          },
+          state,
+          dur,
+        );
       }
       agent.energy = Math.min(100, agent.energy + 2);
       break;
@@ -253,6 +268,18 @@ export function executeAgentDecision(
         storeCraftedItem(agent, result.item, state, catalog, config, cache);
         if (isNewBreakthrough) {
           agent.lastDiscoveryTick = state.totalTicks;
+          const dur = state.dayInSeason !== undefined ? 1440 : 4;
+          addAgentThought(
+            agent,
+            {
+              id: 'discovery_joy',
+              labelPl: `Euforia odkrycia: ${result.item.namePl}`,
+              labelEn: `Discovery joy: ${result.item.name}`,
+              delta: +16,
+            },
+            state,
+            dur,
+          );
         }
         registerDiscoveryAndLearn(
           agent,

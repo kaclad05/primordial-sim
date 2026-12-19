@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import type { PlannedDecision } from './ai';
 import type { BalanceConfig } from './config';
+import { updateAgentMoodAndThoughts } from './mood';
 import type { SeededRNG } from './rng';
 import {
   type MaterialCatalog,
@@ -155,7 +156,10 @@ export function applyAgentPhysiologyAndAging(
       }
       if (rng.chance(oldAgeChance)) {
         killAgent(agent, 'old_age', state, catalog, trackers, balance, emitEvent, cache);
+        continue;
       }
     }
+
+    updateAgentMoodAndThoughts(agent, state);
   }
 }

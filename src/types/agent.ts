@@ -32,6 +32,14 @@ export interface AgentActivityLogEntry {
   labelEn: string;
 }
 
+export interface AgentThought {
+  id: string;
+  labelPl: string;
+  labelEn: string;
+  delta: number;
+  expiresAtTick?: number;
+}
+
 /**
  * Reprezentacja pojedynczego mieszkańca osady.
  */
@@ -61,6 +69,12 @@ export interface Agent {
    * - 100 = pełen wypoczynek
    */
   energy: number;
+  /** Nastrój psychiczny w skali 0–100 (pochodna aktywnych myśli i warunków życia) */
+  mood?: number;
+  /** Aktywne myśli wpływające na nastrój (w stylu RimWorld) */
+  thoughts?: AgentThought[];
+  /** Czy agent przeżywa załamanie nerwowe z powodu skrajnie niskiego nastroju */
+  mentalBreak?: 'none' | 'daze' | 'tantrum';
   /** Wrodzona ciekawość i skłonność do eksperymentów (0–10) */
   curiosity: number;
   /** Lista kanonicznych ID przepisów znanych przez agenta */

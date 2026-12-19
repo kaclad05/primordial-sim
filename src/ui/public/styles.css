@@ -328,3 +328,55 @@ th { color: var(--ink-muted); font-weight: 700; }
   .parchment-panel { min-height: 420px; }
   .tab-btn { padding: 10px 10px; font-size: 0.8rem; white-space: nowrap; }
 }
+
+/* RimWorld Colonist Portrait Bar */
+.colonist-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+  min-height: 36px;
+}
+.colonist-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 7px;
+  background: rgba(20, 15, 10, 0.72);
+  border: 1.5px solid var(--border-dark);
+  border-radius: 7px;
+  min-width: 62px;
+  flex-shrink: 0;
+}
+.colonist-chip.active { border-color: var(--gold-bright); background: rgba(200, 155, 60, 0.22); }
+.colonist-chip.alert { border-color: #ef4444; }
+.colonist-dot {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.72rem; border: 1px solid #18130e;
+}
+.colonist-name { font-size: 0.68rem; font-weight: 700; color: var(--parchment); max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colonist-mood { width: 100%; height: 3.5px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
+.colonist-mood span { display: block; height: 100%; }
+
+/* RimWorld Tabbed Pawn Inspector */
+.rim-insp-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
+.rim-insp-task { color: var(--gold-bright); font-size: 0.78rem; font-weight: 600; }
+.rim-subtabs { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+.rim-subtab {
+  padding: 3px 8px; font-size: 0.72rem; border-radius: 999px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--border-dark); color: #d6c7b2;
+}
+.rim-subtab.active { background: var(--gold); color: #18130e; border-color: var(--gold-bright); }
+.rim-bars-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 10px; margin-bottom: 6px; }
+.rim-bar-row { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; }
+.rim-bar-lbl { min-width: 66px; color: #d6c7b2; }
+.rim-bar-track { flex: 1; height: 6px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+.rim-bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s; }
+.rim-bar-val { min-width: 34px; text-align: right; color: var(--parchment); font-weight: 700; }
+.rim-thoughts, .rim-gear-list, .rim-meta-line { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.72rem; }
+.thought-pill { padding: 2px 6px; border-radius: 5px; font-size: 0.7rem; }
+.thought-pill.pos { background: rgba(74, 222, 128, 0.14); color: #bbf7d0; border: 1px solid rgba(74, 222, 128, 0.3); }
+.thought-pill.neg { background: rgba(239, 68, 68, 0.16); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.35); }
+.rim-mini-log { margin-top: 5px; font-size: 0.7rem; color: #d6c7b2; display: flex; flex-direction: column; gap: 2px; max-height: 64px; overflow-y: auto; }
