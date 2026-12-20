@@ -124,5 +124,40 @@
     ctx.restore();
   }
 
-  window.CampCombat = { drawStockpileZones, drawBlueprints, drawRaiders };
+  function drawCampFires(ctx, W, H, fires, timeMs, isEn, hitObjects) {
+    if (!fires || fires.length === 0) return;
+    ctx.save();
+    for (const f of fires) {
+      const x = (f.campX / 100) * W;
+      const y = (f.campY / 100) * H;
+      const pulse = 0.85 + Math.sin(timeMs / 95 + f.campX) * 0.2;
+      const r = (9 + (f.intensity / 100) * 14) * pulse;
+
+      const grad = ctx.createRadialGradient(x, y, 2, x, y, r * 1.9);
+      grad.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+      grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.6)');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.5, y + 4);
+      ctx.quadraticCurveTo(x, y - r * 1.15, x + r * 0.5, y + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = '700 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fed7aa';
+      ctx.fillText(`🔥 ${isEn ? 'Fire' : 'Pożar'} ${Math.round(f.intensity)}%`, x, y + 16);
+
+      hitObjects?.push({ id: `fire:${f.id}`, x: f.campX, y: f.campY, r: 7, fire: f });
+    }
+    ctx.restore();
+  }
+
+  window.CampCombat = { drawStockpileZones, drawBlueprints, drawRaiders, drawCampFires };
 })();

@@ -181,6 +181,7 @@ export class UiSessionManager {
     spawnCampRaid(state, rng);
     return this.buildSnapshot(locale);
   }
+  getActiveState() { return this.activeSession?.getState() ?? null; }
 
   resolveDilemma(instanceId: string, choiceId: string, locale: Locale = 'pl') {
     if (!this.activeSession) this.startNewGame({ lang: locale });
@@ -371,7 +372,7 @@ export class UiSessionManager {
         stockpileZones: ensureStockpileZones(state),
         blueprints: state.biome.blueprints ?? [],
         raiders: state.biome.raiders ?? [],
-        thermal: computeShelterThermalReport(state),
+        thermal: computeShelterThermalReport(state), shelterIntegrity: state.biome.shelterIntegrity ?? 100, campFires: state.biome.campFires ?? [],
         unlockedBlueprints: getUnlockedBlueprintSpecs(state).map((s) => ({ kind: s.kind, label: locale === 'en' ? s.labelEn : s.labelPl, requiredMaterials: s.requiredMaterials, workRequired: s.workRequired })),
       },
       techCatalog: buildFullTechCatalog(locale),

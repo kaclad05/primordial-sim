@@ -181,6 +181,26 @@ function renderObjectInspector(el, objectId) {
       hint: isEn ? 'Protects crops from drought and supplies clay & quartz sand.' : 'Chroni uprawy przed suszą oraz dostarcza gliny i piasku.',
     },
   };
+  if (objectId.startsWith('blueprint:')) {
+    const bp = (b.blueprints || []).find((x) => x.id === objectId.slice(10));
+    if (!bp) return false;
+    const pct = bp.workRequired > 0 ? Math.round((bp.progress / bp.workRequired) * 100) : 0;
+    const mats = Object.entries(bp.requiredMaterials || {}).map(([k, req]) => `${k} ${bp.deliveredMaterials?.[k] || 0}/${req}`).join(', ');
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:6px"><strong>📐 ${isEn ? bp.labelEn : bp.labelPl}</strong><span style="color:#38bdf8;font-size:0.76rem">${bp.status === 'building' ? `${pct}%` : (isEn ? 'Needs mats' : 'Czeka na mat.')}</span></div><div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">${mats}</div>`;
+    return true;
+  }
+  if (objectId.startsWith('raider:')) {
+    const r = (b.raiders || []).find((x) => x.id === objectId.slice(7));
+    if (!r) return false;
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:6px"><strong>⚔ ${r.name}</strong><span style="color:#f87171;font-size:0.76rem">${r.health}/${r.maxHealth} HP</span></div><div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">${isEn ? r.weaponLabelEn : r.weaponLabelPl} • ${isEn ? 'Morale' : 'Morale'}: ${r.morale}% • ${r.state}</div>`;
+    return true;
+  }
+  if (objectId.startsWith('fire:')) {
+    const f = (b.campFires || []).find((x) => x.id === objectId.slice(5));
+    if (!f) return false;
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:6px"><strong>🔥 ${isEn ? 'Wildfire' : 'Pożar'}</strong><span style="color:#fb923c;font-size:0.76rem">${Math.round(f.intensity)}%</span></div><div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">${isEn ? 'Colonists rush to extinguish active camp fires.' : 'Osadnicy biegną gasić aktywny pożar.'}</div>`;
+    return true;
+  }
   if (objectId.startsWith('grave:')) {
     const gid = objectId.slice(6);
     const grave = (b.graves || []).find((g) => g.agentId === gid);
@@ -320,6 +340,8 @@ function renderTab() {
       onCancelBlueprint: (blueprintId) => apiPost('/api/game/blueprint/cancel', { blueprintId }),
       onToggleZone: (zoneId, enabled) => apiPost('/api/game/stockpile', { zoneId, enabled }),
       onTriggerRaid: () => apiPost('/api/game/raid', {}),
+      onDraftAll: (drafted) => apiPost('/api/game/draft', { agentId: 'all', drafted }),
+      onTriggerFire: () => apiPost('/api/game/fire', {}),
     });
     return;
   }

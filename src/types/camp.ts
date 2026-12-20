@@ -72,3 +72,13 @@ export interface ThermalReport {
   shelterTier: 'none' | 'basic' | 'stone';
   heatBonus: number;
 }
+
+export interface CampFireHazard {
+  id: string;
+  campX: number;
+  campY: number;
+  intensity: number; // 0..100
+  labelPl: string;
+  labelEn: string;
+}
+

@@ -103,6 +103,8 @@ export interface Agent {
   hauling?: import('./camp').HaulingTask | null;
   /** Czy agent przebywa wewnątrz schronienia (podlega dynamicznej izolacji cieplnej) */
   inShelter?: boolean;
+  /** Czy osadnik jest zmobilizowany do obrony obozu (tryb Draft jak w RimWorld) */
+  drafted?: boolean;
   /** Wrodzona ciekawość i skłonność do eksperymentów (0–10) */
   curiosity: number;
   /** Lista kanonicznych ID przepisów znanych przez agenta */

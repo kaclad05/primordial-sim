@@ -81,6 +81,7 @@ export function mapAlivePopulationSnapshot(
             }
           : null,
         inShelter: Boolean(a.inShelter),
+        drafted: Boolean(a.drafted),
         thoughts: (a.thoughts ?? []).map((t) => ({
           id: t.id,
           label: locale === 'en' ? t.labelEn : t.labelPl,

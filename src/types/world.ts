@@ -70,6 +70,10 @@ export interface BiomeResources {
   raiders?: import('./camp').CampRaider[];
   /** Aktualny raport izolacji cieplnej wnętrza budynków */
   thermal?: import('./camp').ThermalReport;
+  /** Stan techniczny schronień (0–100); pogoda i pożary je niszczą, koloniści naprawiają */
+  shelterIntegrity?: number;
+  /** Aktywne pożary do ugaszenia na mapie obozu */
+  campFires?: import('./camp').CampFireHazard[];
 }
 
 export interface DiscoveryRecord {

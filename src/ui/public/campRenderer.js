@@ -292,6 +292,7 @@
 
     if (window.CampCombat) {
       window.CampCombat.drawRaiders(ctx, W, H, b.raiders, timeMs, isEn, hitObjects);
+      window.CampCombat.drawCampFires?.(ctx, W, H, b.campFires, timeMs, isEn, hitObjects);
     }
 
     ctx.restore();

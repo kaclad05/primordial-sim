@@ -9,6 +9,7 @@ import { runSimulation } from '../simulation';
 import type { CauseOfDeath, Locale, SimulationMode } from '../types';
 import { appendErrorLog } from './demoAndLogging';
 import { buildPhysicsEncyclopedia } from './encyclopedia';
+import { applyDraftToggle, triggerCampFireHazard } from './campApi';
 import { UiSessionManager } from './sessionManager';
 import { buildFullTechCatalog } from './techCatalog';
 
@@ -184,6 +185,19 @@ export function createUiServer(saveDir?: string) {
       if (reqUrl.pathname === '/api/game/raid' && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(res, 200, manager.triggerRaid((body.lang as Locale) ?? lang));
+      }
+      if (reqUrl.pathname === '/api/game/draft' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const snap = manager.getOrCreateSession((body.lang as Locale) ?? lang);
+        const state = manager.getActiveState();
+        if (state) applyDraftToggle(state, String(body.agentId ?? 'all'), Boolean(body.drafted));
+        return sendJson(res, 200, state ? manager.buildSnapshot((body.lang as Locale) ?? lang) : snap);
+      }
+      if (reqUrl.pathname === '/api/game/fire' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const state = manager.getActiveState();
+        if (state) triggerCampFireHazard(state);
+        return sendJson(res, 200, manager.buildSnapshot((body.lang as Locale) ?? lang));
       }
       if (reqUrl.pathname === '/api/game/role' && req.method === 'POST') {
         const body = await readJsonBody(req);

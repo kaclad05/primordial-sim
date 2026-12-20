@@ -68,6 +68,9 @@
     const raidHtml = raiders.length > 0
       ? `<div class="muted" style="color:#fca5a5;margin-bottom:6px">${isEn ? `${raiders.length} active raiders on camp map!` : `Aktywny najazd: ${raiders.length} wrogów na mapie obozu!`}</div>`
       : '';
+    const fires = b.campFires || [];
+    const integrity = Math.round(b.shelterIntegrity ?? 100);
+    const anyDrafted = (gameState.alivePopulation || []).some((a) => a.drafted);
 
     container.innerHTML = `
       ${thermalHtml}
@@ -84,9 +87,14 @@
         <div class="zone-list">${zonesHtml}</div>
       </div>
       <div class="card">
-        <div class="card-title">⚔ ${isEn ? 'Camp Defense & Raids' : 'Obrona obozu i najazdy'}</div>
+        <div class="card-title">⚔ ${isEn ? 'Camp Defense, Integrity & Hazards' : 'Obrona obozu, stan i zagrożenia'}</div>
+        <div class="muted" style="font-size:11px;margin-bottom:6px">${isEn ? 'Shelter integrity' : 'Stan schronień'}: <b>${(b.shelterCount || 0) > 0 ? `${integrity}%` : '—'}</b> • ${isEn ? 'Fires' : 'Pożary'}: <b>${fires.length}</b></div>
         ${raidHtml}
-        <button type="button" class="btn-small" data-trigger-raid="1">⚔ ${isEn ? 'Test raid on camp' : 'Wywołaj najazd testowy'}</button>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <button type="button" class="btn-small" data-draft-all="${anyDrafted ? '0' : '1'}">${anyDrafted ? (isEn ? '🏳 Stand Down' : '🏳 Odwołaj alarm') : (isEn ? '🛡 Draft All' : '🛡 Mobilizuj wszystkich')}</button>
+          <button type="button" class="btn-small" data-trigger-raid="1">⚔ ${isEn ? 'Test raid' : 'Najazd testowy'}</button>
+          <button type="button" class="btn-small" data-trigger-fire="1">🔥 ${isEn ? 'Test fire' : 'Pożar testowy'}</button>
+        </div>
       </div>`;
 
     container.querySelectorAll('[data-bp-kind]').forEach((btn) => {
@@ -100,6 +108,12 @@
     });
     container.querySelectorAll('[data-trigger-raid]').forEach((btn) => {
       btn.addEventListener('click', () => handlers.onTriggerRaid());
+    });
+    container.querySelectorAll('[data-draft-all]').forEach((btn) => {
+      btn.addEventListener('click', () => handlers.onDraftAll?.(btn.dataset.draftAll === '1'));
+    });
+    container.querySelectorAll('[data-trigger-fire]').forEach((btn) => {
+      btn.addEventListener('click', () => handlers.onTriggerFire?.());
     });
   }
 

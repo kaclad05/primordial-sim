@@ -16,6 +16,13 @@ import {
 import { spawnCampRaid, stepCampRaids } from '../raids';
 import { SeededRNG } from '../rng';
 import { computeShelterThermalReport, getAgentAmbientTemperature } from '../thermal';
+import {
+  applyRestComfort,
+  spawnCampFireHazard,
+  stepCampFires,
+  stepDraftedAgents,
+  stepShelterMaintenance,
+} from '../hazards';
 
 function makeAgent(overrides: Partial<Agent> = {}): Agent {
   return {
@@ -195,5 +202,54 @@ describe('Camp Systems (Hauling, Thermal, Blueprints, Raids)', () => {
       fledTotal += r.fled;
     }
     expect(defeatedTotal + fledTotal).toBe(spawned.length);
+  });
+
+  it('spawns wildfires, extinguishes them via colonist firefighting, and repairs worn shelters using wood', () => {
+    const state = makeState({
+      weather: 'clear',
+      biome: { ...makeState().biome, shelterCount: 1, shelterIntegrity: 70 },
+    });
+    const rng = new SeededRNG('fire-test');
+    const fighter = makeAgent({ campX: 50, campY: 50, energy: 80, currentAction: 'craft_known' });
+    const fire = spawnCampFireHazard(state, rng);
+    expect(fire).not.toBeNull();
+    let extinguished = 0;
+    for (let i = 0; i < 40 && (state.biome.campFires?.length ?? 0) > 0; i++) {
+      extinguished += stepCampFires(state, [fighter], rng).extinguished;
+    }
+    expect(extinguished).toBe(1);
+
+    const woodBefore = state.biome.stocks.wood ?? 0;
+    fighter.currentAction = 'craft_known';
+    stepShelterMaintenance(state, [fighter]);
+    expect(state.biome.stocks.wood).toBe(woodBefore - 1);
+    expect((state.biome.shelterIntegrity ?? 0)).toBeGreaterThan(70);
+  });
+
+  it('moves drafted colonists toward active raiders to intercept them', () => {
+    const state = makeState();
+    const rng = new SeededRNG('draft-test');
+    spawnCampRaid(state, rng);
+    const raider = state.biome.raiders![0]!;
+    const colonist = makeAgent({ campX: 50, campY: 50, drafted: true });
+    const beforeDist = Math.hypot(raider.campX - 50, raider.campY - 50);
+    stepDraftedAgents(state, [colonist]);
+    const afterDist = Math.hypot(raider.campX - (colonist.campX ?? 50), raider.campY - (colonist.campY ?? 50));
+    expect(afterDist).toBeLessThan(beforeDist);
+    expect(colonist.currentAction).toBe('combat');
+  });
+
+  it('scales rest comfort between bare cold ground, basic shelter, and stone building', () => {
+    const open = makeState({ temperature: 2 });
+    const bareAgent = makeAgent();
+    const openMult = applyRestComfort(bareAgent, open);
+    expect(openMult).toBeLessThan(1);
+    expect(bareAgent.thoughts?.some((t) => t.id === 'slept_on_ground')).toBe(true);
+
+    const basic = makeState({ biome: { ...makeState().biome, shelterCount: 1 } });
+    expect(applyRestComfort(makeAgent(), basic)).toBeGreaterThan(openMult);
+
+    const stone = makeState({ biome: { ...makeState().biome, stoneBuildingCount: 1, shelterCount: 1 } });
+    expect(applyRestComfort(makeAgent(), stone)).toBeGreaterThan(applyRestComfort(makeAgent(), basic));
   });
 });

@@ -8,6 +8,7 @@ import type {
 import { stepBlueprintConstruction } from './blueprints';
 import type { BalanceConfig } from './config';
 import { assignHaulingTask, ensureStockpileZones, stepAgentHauling } from './hauling';
+import { stepCampFires, stepDraftedAgents, stepShelterMaintenance } from './hazards';
 import { stepCampRaids } from './raids';
 import type { SeededRNG } from './rng';
 import { computeShelterThermalReport } from './thermal';
@@ -39,6 +40,9 @@ export function stepRealtimeCampSystems(
   ensureStockpileZones(state);
   computeShelterThermalReport(state);
   stepCampRaids(state, aliveAgents, rng, config, emitEvent);
+  stepCampFires(state, aliveAgents, rng, emitEvent);
+  stepShelterMaintenance(state, aliveAgents);
+  stepDraftedAgents(state, aliveAgents);
 
   const hasShelter = (state.biome.shelterCount ?? 0) > 0;
   const hasBlueprintNeedingMats = Boolean(

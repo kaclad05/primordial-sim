@@ -154,6 +154,18 @@
       ctx.fill();
     }
 
+    // Red-gold RimWorld Draft ring when mobilized for combat
+    if (a.drafted) {
+      ctx.save();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 2]);
+      ctx.beginPath();
+      ctx.arc(0, 1, 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // RimWorld selection brackets
     if (isSelected) {
       const r = 19;
