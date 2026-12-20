@@ -207,16 +207,20 @@ button.active, button.primary {
   z-index: 22;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 5px 6px;
-  max-width: 604px;
+  max-width: calc(100vw - 600px);
+  min-width: 620px;
+  justify-content: center;
   overflow-x: auto;
+  scrollbar-width: none;
 }
+.command-dock::-webkit-scrollbar { display: none; }
 .dock-view-switch { display: flex; gap: 3px; }
 .dock-divider { width: 1px; height: 20px; background: rgba(204, 161, 78, 0.3); margin: 0 2px; }
 .dock-btn {
-  padding: 5px 7px;
-  font-size: 0.7rem;
+  padding: 5px 6px;
+  font-size: 0.69rem;
   white-space: nowrap;
   background: transparent;
   border-color: transparent;
@@ -238,10 +242,9 @@ button.active, button.primary {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-width: 300px;
 }
-.speed-strip, .step-strip { display: flex; align-items: center; gap: 3px; justify-content: flex-end; }
-.speed-strip button, .step-strip button { padding: 3px 6px; font-size: 0.68rem; min-height: 22px; }
+.speed-strip, .step-strip { display: flex; align-items: center; gap: 3px; justify-content: flex-end; white-space: nowrap; }
+.speed-strip button, .step-strip button { padding: 3px 6px; font-size: 0.68rem; min-height: 22px; white-space: nowrap; }
 .cam-sep { width: 1px; height: 14px; background: rgba(204, 161, 78, 0.28); margin: 0 2px; }
 
 /* Right Slide-Over Drawer (dark obsidian-glass matching game world!) */
@@ -249,7 +252,7 @@ button.active, button.primary {
   position: fixed;
   top: 96px;
   right: 10px;
-  bottom: 78px;
+  bottom: 88px;
   width: min(440px, calc(100vw - 20px));
   z-index: 25;
   display: flex;

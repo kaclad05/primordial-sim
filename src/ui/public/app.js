@@ -97,8 +97,8 @@ function renderHud() {
   document.getElementById('tabClanBtn').textContent = d.tabs.population;
   document.getElementById('stepDayBtn').textContent = isEn ? '+1 Day' : '+1 Dzień';
   document.getElementById('stepSeasonBtn').textContent = isEn ? '+1 Season' : '+1 Pora';
-  document.getElementById('viewCampBtn').textContent = isEn ? '⛺ Camp NPCs' : '⛺ Obóz NPC';
-  document.getElementById('viewWorldBtn').textContent = isEn ? '🗺️ World Map' : '🗺️ Mapa Świata';
+  document.getElementById('viewCampBtn').textContent = isEn ? '⛺ Camp' : '⛺ Obóz';
+  document.getElementById('viewWorldBtn').textContent = isEn ? '🗺️ Map' : '🗺️ Mapa';
   document.getElementById('viewCampBtn').classList.toggle('active', leftViewMode === 'camp');
   document.getElementById('viewWorldBtn').classList.toggle('active', leftViewMode === 'world');
 
