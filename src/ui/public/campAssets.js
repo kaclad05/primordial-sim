@@ -68,8 +68,13 @@
     ctx.restore();
   }
 
-  function drawWildTree(ctx, x, y, season, scale, timeMs, phase) {
-    const sway = Math.sin(timeMs / 950 + phase) * 1.4;
+  function drawWildTree(ctx, x, y, season, scale, timeMs, phase, sunX, sunY) {
+    const sway = Math.sin(timeMs / 1100 + phase) * 0.022;
+    const S = global.PrimordialSprites;
+    const key = season === 'winter' ? 'tree_pine' : season === 'autumn' ? 'tree_autumn' : 'tree_oak';
+    if (S && S.drawGroundedSprite(ctx, key, x, y + 22 * scale, 118 * scale, sunX || 8, sunY || 5, sway)) {
+      return;
+    }
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
@@ -79,204 +84,126 @@
     ctx.fill();
     ctx.fillStyle = '#5c3d24';
     ctx.fillRect(-3.2, 1, 6.4, 12);
-    const c1 = season === 'winter' ? '#365548' : season === 'autumn' ? '#9a5b1e' : '#1b4f2b';
-    const c2 = season === 'winter' ? '#d4dee3' : season === 'autumn' ? '#ca8a24' : '#2d7a43';
-    const c3 = season === 'winter' ? '#eff6ff' : season === 'autumn' ? '#e6a83a' : '#409c5a';
-    ctx.fillStyle = c1;
-    ctx.strokeStyle = '#102116';
-    ctx.lineWidth = 1.4;
+    ctx.fillStyle = season === 'winter' ? '#365548' : season === 'autumn' ? '#9a5b1e' : '#1b4f2b';
     ctx.beginPath();
-    ctx.arc(sway * 0.4, -5, 13.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = c2;
-    ctx.beginPath();
-    ctx.arc(-3 + sway * 0.6, -8, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = c3;
-    ctx.beginPath();
-    ctx.arc(-5 + sway * 0.7, -10.5, 4.2, 0, Math.PI * 2);
+    ctx.arc(0, -5, 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
   function drawBerryBushes(ctx, x, y, season, berryCount, herbCount, selected) {
-    drawSelectionRing(ctx, x, y, 22, selected);
-    const spots = [[-10, 3], [9, 4], [0, -6]];
-    for (const [ox, oy] of spots) {
-      ctx.fillStyle = season === 'winter' ? '#475569' : '#1e4d36';
-      ctx.strokeStyle = '#0f2419';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(x + ox, y + oy, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      if (berryCount > 0 && season !== 'winter') {
-        ctx.fillStyle = '#e11d48';
+    drawSelectionRing(ctx, x, y, 42, selected);
+    const S = global.PrimordialSprites;
+    if (S && S.drawCenteredSprite(ctx, 'berry_bush', x, y, 86, 0.95)) {
+      if (season === 'winter') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(226, 238, 248, 0.44)';
         ctx.beginPath();
-        ctx.arc(x + ox - 3, y + oy - 2, 1.8, 0, Math.PI * 2);
-        ctx.arc(x + ox + 3, y + oy + 1, 1.8, 0, Math.PI * 2);
+        ctx.ellipse(x, y - 6, 32, 16, 0, 0, Math.PI * 2);
         ctx.fill();
-      }
-      if (herbCount > 0) {
-        ctx.fillStyle = '#86efac';
+        ctx.restore();
+      } else if (berryCount <= 0) {
+        // Depleted bush stage: dim green overlay masking red berries
+        ctx.save();
+        ctx.fillStyle = 'rgba(34, 52, 28, 0.56)';
         ctx.beginPath();
-        ctx.arc(x + ox + 1, y + oy - 3.5, 1.6, 0, Math.PI * 2);
+        ctx.ellipse(x, y, 36, 24, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
+      const stage = season === 'winter' ? '❄' : berryCount >= 12 ? '●' : berryCount > 0 ? '◐' : '○';
+      drawObjectLabel(ctx, x, y + 30, `🫐 ${berryCount} ${stage}${herbCount > 0 ? `  🌿 ${herbCount}` : ''}`);
+      return;
     }
-    drawObjectLabel(ctx, x, y + 14, `🫐 ${berryCount}`);
+    drawObjectLabel(ctx, x, y + 18, `🫐 ${berryCount}`);
   }
 
   function drawWoodPile(ctx, x, y, stickCount, woodCount, selected) {
-    drawSelectionRing(ctx, x, y, 22, selected);
+    drawSelectionRing(ctx, x, y, 40, selected);
     const total = stickCount + woodCount;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 16, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const logs = total <= 0 ? 0 : Math.min(6, Math.max(1, Math.ceil(total / 8)));
-    for (let i = 0; i < logs; i++) {
-      const lx = -10 + (i % 3) * 7;
-      const ly = 3 - Math.floor(i / 3) * 5;
-      ctx.fillStyle = i % 2 === 0 ? '#78350f' : '#92400e';
-      ctx.strokeStyle = '#291507';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(lx, ly, 12, 4.5, 2);
-      ctx.fill();
-      ctx.stroke();
-      // Cut end ring
-      ctx.fillStyle = '#d9b38c';
-      ctx.beginPath();
-      ctx.arc(lx + 11, ly + 2.2, 1.7, 0, Math.PI * 2);
-      ctx.fill();
+    const S = global.PrimordialSprites;
+    const w = total <= 0 ? 54 : Math.min(92, 62 + Math.ceil(total / 12) * 6);
+    if (S && S.drawCenteredSprite(ctx, 'wood_pile', x, y, w, 0.9)) {
+      drawObjectLabel(ctx, x, y + 28, `🪵 ${total}`);
+      return;
     }
-    ctx.restore();
-    drawObjectLabel(ctx, x, y + 13, `🪵 ${total}`);
+    drawObjectLabel(ctx, x, y + 14, `🪵 ${total}`);
   }
 
   function drawStoneOutcrop(ctx, x, y, stoneCount, flintCount, clayCount, selected) {
-    drawSelectionRing(ctx, x, y, 22, selected);
-    ctx.save();
-    ctx.translate(x, y);
-    const rocks = [[-8, 3, 8.5, '#78716c'], [7, 4, 7.5, '#57534e'], [0, -5, 7, '#44403c']];
-    for (const [rx, ry, rr, col] of rocks) {
-      ctx.fillStyle = col;
-      ctx.strokeStyle = '#1c1917';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.beginPath();
-      ctx.arc(rx - 2, ry - 2, rr * 0.45, 0, Math.PI * 2);
-      ctx.fill();
+    drawSelectionRing(ctx, x, y, 44, selected);
+    const S = global.PrimordialSprites;
+    if (S && S.drawCenteredSprite(ctx, 'boulder_ore', x, y, 98, 1.0)) {
+      drawObjectLabel(ctx, x, y + 32, `🪨 ${stoneCount + flintCount}${clayCount > 0 ? `  🧱 ${clayCount}` : ''}`);
+      return;
     }
-    if (clayCount > 0) {
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.ellipse(-9, -6, 5.5, 3.2, 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    drawObjectLabel(ctx, x, y + 14, `🪨 ${stoneCount + flintCount}`);
+    drawObjectLabel(ctx, x, y + 16, `🪨 ${stoneCount + flintCount}`);
   }
 
   function drawOreMine(ctx, x, y, oreTotal, coalCount, selected, label) {
-    drawSelectionRing(ctx, x, y, 25, selected);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = '#3f3b37';
-    ctx.strokeStyle = '#1c1917';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-17, 11);
-    ctx.lineTo(-11, -11);
-    ctx.lineTo(5, -15);
-    ctx.lineTo(17, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#1c1917';
-    ctx.beginPath();
-    ctx.arc(0, 7, 5.5, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = '#ea580c';
-    ctx.fillRect(-7, -5, 4, 4);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(4, -2, 4, 4);
-    if (coalCount > 0) {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-2, -9, 5, 4);
+    drawSelectionRing(ctx, x, y, 48, selected);
+    const S = global.PrimordialSprites;
+    if (S && S.drawCenteredSprite(ctx, 'boulder_ore', x, y, 108, 1.05)) {
+      drawObjectLabel(ctx, x, y + 34, `${label} (${oreTotal})`);
+      return;
     }
-    ctx.restore();
-    drawObjectLabel(ctx, x, y + 14, `${label} (${oreTotal})`);
+    drawObjectLabel(ctx, x, y + 18, `${label} (${oreTotal})`);
   }
 
-  function drawHut(ctx, x, y, isStone, selected) {
-    drawSelectionRing(ctx, x, y, 21, selected);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.30)';
-    ctx.beginPath();
-    ctx.ellipse(2, 11, 18, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (isStone) {
-      ctx.fillStyle = '#78716c';
-      ctx.strokeStyle = '#292524';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-14, -7, 28, 18, 3);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#a8a29e';
-      ctx.beginPath();
-      ctx.moveTo(-18, -7);
-      ctx.lineTo(0, -20);
-      ctx.lineTo(18, -7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Warm window glow
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(-10, -2, 4.5, 4.5);
-      ctx.fillRect(5.5, -2, 4.5, 4.5);
-    } else {
-      ctx.fillStyle = '#8b5e34';
-      ctx.strokeStyle = '#2a1b0e';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-16, 9);
-      ctx.quadraticCurveTo(0, -23, 16, 9);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#4a3018';
-      ctx.beginPath();
-      ctx.moveTo(-3, -13);
-      ctx.lineTo(4, -18);
-      ctx.moveTo(3, -13);
-      ctx.lineTo(-4, -18);
-      ctx.stroke();
+  function drawHut(ctx, x, y, isStone, selected, sunX, sunY, integrityPct) {
+    drawSelectionRing(ctx, x, y, isStone ? 52 : 48, selected);
+    const S = global.PrimordialSprites;
+    const key = isStone ? 'stone_house' : 'hut';
+    const w = isStone ? 124 : 108;
+    const integrity = integrityPct === undefined ? 100 : integrityPct;
+    if (S && S.drawGroundedSprite(ctx, key, x, y + 32, w, sunX || 12, sunY || 7, 0)) {
+      if (isStone && integrity >= 35) {
+        const glow = ctx.createRadialGradient(x + 26, y + 6, 2, x + 26, y + 6, 36);
+        glow.addColorStop(0, 'rgba(255, 200, 95, 0.36)');
+        glow.addColorStop(1, 'rgba(255, 160, 40, 0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x + 26, y + 6, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Visible weathering / damage overlay driven by real shelterIntegrity (0–100%)
+      if (integrity < 80) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(28, 19, 12, 0.72)';
+        ctx.lineWidth = integrity < 45 ? 2.4 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x - 16, y - 8); ctx.lineTo(x - 6, y + 2); ctx.lineTo(x - 12, y + 14);
+        if (integrity < 55) {
+          ctx.moveTo(x + 10, y - 16); ctx.lineTo(x + 4, y - 2); ctx.lineTo(x + 15, y + 10);
+        }
+        ctx.stroke();
+        if (integrity < 45) {
+          ctx.fillStyle = 'rgba(18, 12, 8, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse(x + 2, y - 4, 22, 14, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          drawObjectLabel(ctx, x, y - 34, `⚠ ${Math.round(integrity)}%`);
+        }
+        ctx.restore();
+      }
+      return;
     }
-    ctx.fillStyle = '#1c120a';
+    ctx.fillStyle = isStone ? '#78716c' : '#8b5e34';
     ctx.beginPath();
-    ctx.arc(0, 9, 4.5, Math.PI, 0);
+    ctx.arc(x, y, 16, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
   }
 
   function drawSmokePlume(ctx, x, y, timeMs, count, maxRise) {
     for (let i = 0; i < count; i++) {
-      const p = (timeMs / 2400 + i / count) % 1;
-      const sx = x + Math.sin(timeMs / 550 + i * 1.9) * (6 * p + 2);
+      const p = (timeMs / 2900 + i / count) % 1;
+      const sx = x + Math.sin(timeMs / 680 + i * 2.1) * (10 * p + 3);
       const sy = y - p * maxRise;
-      const sr = 3.5 + p * 8.5;
-      ctx.fillStyle = `rgba(214, 211, 209, ${(1 - p) * 0.24})`;
+      const sr = 5 + p * 14;
+      ctx.fillStyle = `rgba(214, 208, 198, ${(1 - p) * 0.20})`;
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
@@ -284,170 +211,182 @@
   }
 
   function drawHearth(ctx, hx, hy, hasFire, hasStoneHearth, timeMs, label, selected) {
-    drawSelectionRing(ctx, hx, hy, 22, selected);
+    drawSelectionRing(ctx, hx, hy, 40, selected);
+    const S = global.PrimordialSprites;
+
+    // Warm additive firelight illuminating the surrounding camp clearing
     if (hasFire) {
-      drawSmokePlume(ctx, hx, hy - 8, timeMs, 5, 36);
-      const flicker = 42 + Math.sin(timeMs / 160) * 6;
-      const grad = ctx.createRadialGradient(hx, hy, 4, hx, hy, flicker * 2.5);
-      grad.addColorStop(0, 'rgba(251, 146, 60, 0.72)');
-      grad.addColorStop(0.5, 'rgba(234, 88, 12, 0.25)');
-      grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      const flicker = 125 + Math.sin(timeMs / 150) * 14 + Math.cos(timeMs / 95) * 6;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const grad = ctx.createRadialGradient(hx, hy, 6, hx, hy, flicker);
+      grad.addColorStop(0, 'rgba(255, 168, 68, 0.42)');
+      grad.addColorStop(0.45, 'rgba(234, 98, 22, 0.16)');
+      grad.addColorStop(1, 'rgba(234, 88, 12, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(hx, hy, flicker * 2.5, 0, Math.PI * 2);
+      ctx.arc(hx, hy, flicker, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (!S || !S.drawCenteredSprite(ctx, 'hearth', hx, hy, hasStoneHearth ? 78 : 66, 0.85)) {
+      ctx.fillStyle = hasFire ? '#451a03' : '#292524';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 12, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    if (hasStoneHearth) {
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2;
-        ctx.fillStyle = i % 2 === 0 ? '#78716c' : '#57534e';
-        ctx.strokeStyle = '#1c1917';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(hx + Math.cos(ang) * 14, hy + Math.sin(ang) * 12, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-
-    ctx.fillStyle = hasFire ? '#451a03' : '#292524';
-    ctx.beginPath();
-    ctx.arc(hx, hy, 9.5, 0, Math.PI * 2);
-    ctx.fill();
 
     if (hasFire) {
-      const sway = Math.sin(timeMs / 120) * 2.5;
-      ctx.fillStyle = '#f97316';
+      drawSmokePlume(ctx, hx, hy - 14, timeMs, 6, 58);
+      const sway = Math.sin(timeMs / 115) * 3.5;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.90)';
       ctx.beginPath();
-      ctx.moveTo(hx - 7, hy + 4);
-      ctx.quadraticCurveTo(hx + sway, hy - 18, hx + 7, hy + 4);
+      ctx.moveTo(hx - 11, hy + 2);
+      ctx.quadraticCurveTo(hx + sway, hy - 28, hx + 11, hy + 2);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.92)';
       ctx.beginPath();
-      ctx.moveTo(hx - 4, hy + 4);
-      ctx.quadraticCurveTo(hx - sway * 0.7, hy - 11, hx + 4, hy + 4);
+      ctx.moveTo(hx - 6, hy + 2);
+      ctx.quadraticCurveTo(hx - sway * 0.7, hy - 17, hx + 6, hy + 2);
+      ctx.closePath();
       ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        const p = (timeMs / 700 + i * 0.33) % 1;
-        ctx.fillStyle = `rgba(253, 224, 71, ${1 - p})`;
+      ctx.restore();
+
+      for (let i = 0; i < 6; i++) {
+        const p = (timeMs / 820 + i * 0.17) % 1;
+        ctx.fillStyle = `rgba(254, 215, 102, ${(1 - p) * 0.95})`;
         ctx.beginPath();
-        ctx.arc(hx + Math.sin(timeMs / 250 + i * 2) * 5, hy - 10 - p * 22, 1.4, 0, Math.PI * 2);
+        ctx.arc(hx + Math.sin(timeMs / 220 + i * 2.3) * 9, hy - 12 - p * 38, 1.8 - p * 0.7, 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    drawObjectLabel(ctx, hx, hy + 16, label);
+    drawObjectLabel(ctx, hx, hy + 28, label);
   }
 
   function drawWorkshopBench(ctx, x, y, storeCount, hasKiln, timeMs, selected, label) {
-    drawSelectionRing(ctx, x, y, 26, selected);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = '#78512d';
-    ctx.strokeStyle = '#1f140a';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(-17, -6, 34, 13, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(-14, -12, 9, 8);
-    ctx.strokeRect(-14, -12, 9, 8);
-    // Anvil / craft tool silhouette
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(3, -10, 8, 5);
-    if (hasKiln) {
-      drawSmokePlume(ctx, 21, -8, timeMs + 400, 4, 28);
-      ctx.fillStyle = '#9a3412';
-      ctx.beginPath();
-      ctx.arc(21, 0, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fb923c';
-      ctx.beginPath();
-      ctx.arc(21, 0, 4, 0, Math.PI * 2);
-      ctx.fill();
+    drawSelectionRing(ctx, x, y, 50, selected);
+    const S = global.PrimordialSprites;
+    if (S && S.drawCenteredSprite(ctx, 'workshop', x, y, 126, 0.95)) {
+      if (hasKiln) drawSmokePlume(ctx, x + 30, y - 6, timeMs + 400, 5, 42);
+      drawObjectLabel(ctx, x, y + 40, `${label} (${storeCount})`);
+      return;
     }
-    ctx.restore();
-    drawObjectLabel(ctx, x, y + 12, `${label} (${storeCount})`);
+    drawObjectLabel(ctx, x, y + 18, `${label} (${storeCount})`);
   }
 
-  function drawFarmPlot(ctx, x, y, soilPct, plantedCrops, selected, label) {
-    drawSelectionRing(ctx, x, y, 24, selected);
+  function drawFarmPlot(ctx, x, y, soilPct, plantedCrops, selected, label, season, weather, dayInSeason, timeMs) {
+    drawSelectionRing(ctx, x, y, 42, selected);
+    const isDrought = weather === 'drought';
+    // Real growth stage 0..4 derived from season & day
+    const growth =
+      plantedCrops <= 0 ? 0 :
+      season === 'spring' ? ((dayInSeason || 1) >= 3 ? 2 : 1) :
+      season === 'summer' ? ((dayInSeason || 1) >= 3 ? 3 : 2) :
+      season === 'autumn' ? 4 :
+      0;
+
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#4a3520';
-    ctx.strokeStyle = '#291c0e';
-    ctx.lineWidth = 1.3;
+    ctx.fillStyle = isDrought ? '#6b5338' : '#4e3620';
+    ctx.strokeStyle = '#2d1e10';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-18, -11, 36, 22, 4);
+    ctx.roundRect(-44, -28, 88, 56, 6);
     ctx.fill();
     ctx.stroke();
-    for (let r = -6; r <= 6; r += 6) {
-      ctx.strokeStyle = '#78512d';
+
+    const sway = Math.sin((timeMs || 0) / 550) * (growth >= 2 ? 1.8 : 0.4);
+    for (let r = -18; r <= 18; r += 12) {
+      ctx.strokeStyle = '#362313';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(-14, r);
-      ctx.lineTo(14, r);
+      ctx.moveTo(-37, r);
+      ctx.lineTo(37, r);
       ctx.stroke();
-      if (plantedCrops > 0) {
-        ctx.fillStyle = '#eab308';
-        for (let c = -10; c <= 10; c += 7) {
-          ctx.fillRect(c, r - 3, 2.2, 4.5);
+
+      for (let c = -32; c <= 32; c += 10) {
+        if (growth === 0 && plantedCrops > 0) {
+          ctx.fillStyle = '#c8a96e';
+          ctx.fillRect(c, r - 1, 2, 2);
+        } else if (growth === 1) {
+          ctx.fillStyle = isDrought ? '#9ca352' : '#84cc16';
+          ctx.fillRect(c, r - 4, 2, 5);
+        } else if (growth === 2) {
+          ctx.strokeStyle = isDrought ? '#b3a355' : '#65a30d';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(c, r + 1);
+          ctx.lineTo(c + sway, r - 8);
+          ctx.stroke();
+        } else if (growth === 3) {
+          ctx.strokeStyle = isDrought ? '#927848' : '#ca8a04';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(c, r + 1);
+          ctx.lineTo(c + sway, r - 11);
+          ctx.stroke();
+          ctx.fillStyle = isDrought ? '#a18655' : '#eab308';
+          ctx.fillRect(c + sway - 1.5, r - 12, 3, 4);
+        } else if (growth === 4) {
+          ctx.strokeStyle = isDrought ? '#786238' : '#f59e0b';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(c, r + 1);
+          ctx.lineTo(c + sway * 1.2, r - 13);
+          ctx.stroke();
+          ctx.fillStyle = isDrought ? '#8f7245' : '#fde047';
+          ctx.fillRect(c + sway * 1.2 - 1.8, r - 15, 3.6, 5);
         }
       }
     }
     ctx.restore();
-    drawObjectLabel(ctx, x, y + 15, `${label} ${soilPct}%`);
+    const stageNames = ['', '🌱', '🌿', '🌾', '✨'];
+    drawObjectLabel(ctx, x, y + 34, `${stageNames[growth] || ''} ${label} ${soilPct}%`);
   }
 
   function drawLivestockPen(ctx, x, y, count, timeMs, selected, label) {
-    drawSelectionRing(ctx, x, y, 24, selected);
+    drawSelectionRing(ctx, x, y, 42, selected);
     ctx.save();
     ctx.translate(x, y);
-    ctx.strokeStyle = '#854d0e';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-18, -12, 36, 24);
-    const animals = Math.min(4, count);
+    ctx.fillStyle = 'rgba(72, 58, 36, 0.45)';
+    ctx.beginPath();
+    ctx.roundRect(-38, -24, 76, 48, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#7c4a1d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-38, -24, 76, 48);
+    const animals = Math.min(5, count);
     for (let i = 0; i < animals; i++) {
-      const ax = -9 + (i % 2) * 16 + Math.sin(timeMs / 900 + i * 2) * 2;
-      const ay = -4 + Math.floor(i / 2) * 10;
-      ctx.fillStyle = '#f5f5f4';
-      ctx.strokeStyle = '#1c1917';
-      ctx.lineWidth = 1;
+      const ax = -22 + (i % 3) * 20 + Math.sin(timeMs / 900 + i * 2) * 3;
+      const ay = -8 + Math.floor(i / 3) * 16;
+      ctx.fillStyle = '#e7e5e4';
+      ctx.strokeStyle = '#292524';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(ax, ay, 4.5, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(ax, ay, 7.5, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#44403c';
       ctx.beginPath();
-      ctx.arc(ax + 4, ay - 1, 2, 0, Math.PI * 2);
+      ctx.arc(ax + 6, ay - 2, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
-    drawObjectLabel(ctx, x, y + 16, `${label} (${count})`);
+    drawObjectLabel(ctx, x, y + 30, `${label} (${count})`);
   }
 
-  function drawGranary(ctx, x, y, granaryCount, storedFood, selected, label) {
-    drawSelectionRing(ctx, x, y, 22, selected);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = '#a16207';
-    ctx.strokeStyle = '#291507';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(-13, -6, 26, 17, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ca8a04';
-    ctx.beginPath();
-    ctx.moveTo(-16, -6);
-    ctx.lineTo(0, -17);
-    ctx.lineTo(16, -6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-    drawObjectLabel(ctx, x, y + 15, `${label} ×${granaryCount} (${storedFood})`);
+  function drawGranary(ctx, x, y, granaryCount, storedFood, selected, label, sunX, sunY) {
+    drawSelectionRing(ctx, x, y, 50, selected);
+    const S = global.PrimordialSprites;
+    if (S && S.drawGroundedSprite(ctx, 'granary', x, y + 32, 120, sunX || 12, sunY || 7, 0)) {
+      drawObjectLabel(ctx, x, y + 38, `${label} ×${granaryCount} (${storedFood})`);
+      return;
+    }
+    drawObjectLabel(ctx, x, y + 18, `${label} ×${granaryCount} (${storedFood})`);
   }
 
   function drawArchiveShrine(ctx, x, y, count, selected, label) {

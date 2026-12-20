@@ -3,90 +3,107 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#18130e" />
+  <meta name="theme-color" content="#120f0b" />
   <title>primordial-sim — Kronika Cywilizacji</title>
   <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <!-- Top HUD Bar -->
-  <header class="hud-bar">
-    <div class="hud-group">
-      <button id="menuBtn" type="button">☰ Menu</button>
-      <div class="hud-pill"><span id="hudDate">Rok 1 • Wiosna</span></div>
-      <div class="hud-pill"><span id="hudWeather">Pogodnie (12°C)</span></div>
-      <div class="hud-pill"><strong id="hudEra">Epoka 0</strong></div>
-    </div>
+  <!-- Fullscreen Live Colony Canvas -->
+  <div class="viewport-stage">
+    <canvas id="worldMap"></canvas>
+    <div class="map-tooltip hidden" id="mapTooltip"></div>
+  </div>
 
-    <div class="hud-group">
-      <button class="speed-btn active" data-speed="paused" type="button">⏸</button>
-      <button class="speed-btn" data-speed="1x" type="button">1x</button>
-      <button class="speed-btn" data-speed="2x" type="button">2x</button>
-      <button class="speed-btn" data-speed="4x" type="button">4x</button>
-      <button class="speed-btn" data-speed="8x" type="button">8x</button>
-      <button class="speed-btn" data-speed="16x" type="button">16x</button>
-      <button id="stepHourBtn" type="button">+1h</button>
-      <button id="stepDayBtn" type="button">+1 Dzień</button>
-      <button id="stepSeasonBtn" type="button">+1 Pora</button>
+  <!-- Top-Left: Era, Date, Weather & Compact Resources -->
+  <header class="hud-top-left glass-panel">
+    <div class="hud-row hud-title-row">
+      <button id="menuBtn" class="icon-btn" type="button" title="Menu">☰</button>
+      <strong id="hudEra" class="era-badge">Epoka 0</strong>
+      <span id="hudDate" class="hud-meta">Rok 1 • Wiosna</span>
+      <span id="hudWeather" class="hud-meta">Pogodnie (12°C)</span>
     </div>
+    <div class="hud-row hud-res-row">
+      <div class="res-chip" id="hudPop">👥 8</div>
+      <div class="res-chip" id="hudFood">🌾 0</div>
+      <div class="res-chip" id="hudFuel">🪵 0</div>
+      <div class="res-chip" id="hudGoals">🏆 0/5</div>
+    </div>
+  </header>
 
-    <div class="hud-group">
-      <div class="hud-pill" id="hudPop">👥 8</div>
-      <div class="hud-pill" id="hudFood">🌾 0</div>
-      <div class="hud-pill" id="hudFuel">🪵 0</div>
-      <div class="hud-pill" id="hudGoals">🏆 0/5</div>
-      <button id="encyclopediaBtn" type="button" title="Encyklopedia fizyki">📖</button>
-      <button id="audioBtn" type="button" title="Ustawienia dźwięku">🔊</button>
-      <button id="quickSaveBtn" type="button">💾</button>
-      <select id="langSelect">
+  <!-- Top-Center: Floating RimWorld Colonist Portrait Bar -->
+  <div class="colonist-bar-floating" id="colonistBar"></div>
+
+  <!-- Top-Right: Compact Utility Icons + Live Alert Stack -->
+  <div class="hud-top-right">
+    <div class="utility-bar glass-panel">
+      <button id="encyclopediaBtn" class="icon-btn" type="button" title="Encyklopedia fizyki">📖</button>
+      <button id="audioBtn" class="icon-btn" type="button" title="Ustawienia dźwięku">🔊</button>
+      <button id="quickSaveBtn" class="icon-btn" type="button" title="Szybki zapis">💾</button>
+      <select id="langSelect" class="lang-select">
         <option value="pl">PL</option>
         <option value="en">EN</option>
       </select>
     </div>
-  </header>
+    <div class="alert-stack" id="alertStack"></div>
+  </div>
 
-  <div id="tutorialBanner" class="hidden" style="background:#2b2118;border-bottom:1px solid #c89b3c;padding:8px 16px;"></div>
+  <!-- Floating Tutorial Toast (compact, never squeezes map) -->
+  <div id="tutorialBanner" class="tutorial-toast glass-panel hidden"></div>
 
-  <!-- Main Workspace -->
-  <main class="workspace">
-    <!-- Left: Interactive Camp & World Map -->
-    <section class="map-panel">
-      <div class="map-toolbar">
-        <div class="hud-group">
-          <button id="viewCampBtn" class="active" type="button">⛺ Obóz NPC</button>
-          <button id="viewWorldBtn" type="button">🗺️ Mapa Świata</button>
-        </div>
-        <div class="hud-group">
-          <button id="followNpcBtn" type="button" title="Śledź wybranego osadnika">🎯</button>
-          <button id="zoomOutBtn" type="button">−</button>
-          <button id="zoomResetBtn" type="button">100%</button>
-          <button id="zoomInBtn" type="button">+</button>
-        </div>
-      </div>
-      <div class="colonist-bar" id="colonistBar"></div>
-      <div class="map-canvas-wrap">
-        <canvas id="worldMap" width="520" height="520"></canvas>
-        <div class="alert-stack" id="alertStack"></div>
-        <div class="map-tooltip hidden" id="mapTooltip"></div>
-      </div>
-      <div class="ecology-bar" id="ecologyInspector">
-        Kliknij dowolnego osadnika w obozie, aby otworzyć jego Inspektor i obserwować cały dzień.
-      </div>
-    </section>
+  <!-- Bottom-Left: Floating Context Inspector (Colonist / Building / Blueprint / Raider / Fire / Grave) -->
+  <aside class="floating-inspector glass-panel" id="ecologyInspector">
+    Kliknij dowolnego osadnika lub obiekt w obozie, aby otworzyć jego Inspektor.
+  </aside>
 
-    <!-- Right: Parchment Chronicle, Directives, Work, Codex, Clan -->
-    <section class="parchment-panel">
-      <nav class="tab-bar">
-        <button class="tab-btn active" data-tab="chronicle" type="button" id="tabChronicleBtn">Kronika</button>
-        <button class="tab-btn" data-tab="work" type="button" id="tabWorkBtn">Praca</button>
-        <button class="tab-btn" data-tab="build" type="button" id="tabBuildBtn">Budowa</button>
-        <button class="tab-btn" data-tab="directives" type="button" id="tabDirectivesBtn">Dyrektywy</button>
-        <button class="tab-btn" data-tab="codex" type="button" id="tabCodexBtn">Księga Odkryć</button>
-        <button class="tab-btn" data-tab="clan" type="button" id="tabClanBtn">Ród i Osadnicy</button>
-      </nav>
-      <div class="tab-content" id="tabContent"></div>
-    </section>
-  </main>
+  <!-- Bottom-Center: Sleek Colony Command Dock -->
+  <nav class="command-dock glass-panel">
+    <div class="dock-view-switch">
+      <button id="viewCampBtn" class="dock-btn active" type="button">⛺ Obóz NPC</button>
+      <button id="viewWorldBtn" class="dock-btn" type="button">🗺️ Mapa Świata</button>
+    </div>
+    <div class="dock-divider"></div>
+    <button class="tab-btn dock-btn" data-tab="chronicle" type="button" id="tabChronicleBtn">Kronika</button>
+    <button class="tab-btn dock-btn" data-tab="work" type="button" id="tabWorkBtn">Praca</button>
+    <button class="tab-btn dock-btn" data-tab="build" type="button" id="tabBuildBtn">Budowa</button>
+    <button class="tab-btn dock-btn" data-tab="directives" type="button" id="tabDirectivesBtn">Dyrektywy</button>
+    <button class="tab-btn dock-btn" data-tab="codex" type="button" id="tabCodexBtn">Księga Odkryć</button>
+    <button class="tab-btn dock-btn" data-tab="clan" type="button" id="tabClanBtn">Ród</button>
+  </nav>
+
+  <!-- Bottom-Right: Time Speed & Camera Control Pod -->
+  <div class="time-pod glass-panel">
+    <div class="speed-strip">
+      <button class="speed-btn active" data-speed="paused" type="button" title="Pauza">⏸</button>
+      <button class="speed-btn" data-speed="1x" type="button">1×</button>
+      <button class="speed-btn" data-speed="2x" type="button">2×</button>
+      <button class="speed-btn" data-speed="4x" type="button">4×</button>
+      <button class="speed-btn" data-speed="8x" type="button">8×</button>
+      <button class="speed-btn" data-speed="16x" type="button">16×</button>
+    </div>
+    <div class="step-strip">
+      <button id="stepHourBtn" type="button">+1h</button>
+      <button id="stepDayBtn" type="button">+1 Dzień</button>
+      <button id="stepSeasonBtn" type="button">+1 Pora</button>
+      <span class="cam-sep"></span>
+      <button id="followNpcBtn" type="button" title="Śledź wybranego osadnika">🎯</button>
+      <button id="zoomOutBtn" type="button">−</button>
+      <button id="zoomResetBtn" type="button">100%</button>
+      <button id="zoomInBtn" type="button">+</button>
+    </div>
+  </div>
+
+  <!-- Right Floating Slide-Over Drawer (collapsed by default so world fills 100% of screen!) -->
+  <section class="drawer-panel glass-panel hidden" id="drawerPanel">
+    <div class="drawer-header">
+      <h2 id="drawerTitle" class="drawer-title">Kronika</h2>
+      <button id="drawerCloseBtn" class="icon-btn" type="button" title="Zamknij panel">✕</button>
+    </div>
+    <div class="tab-content" id="tabContent"></div>
+  </section>
 
   <!-- Main Menu / New Game / Load Game Modal -->
   <div class="modal-backdrop hidden" id="modalBackdrop">
@@ -94,12 +111,13 @@
   </div>
 
   <script src="/mapRenderer.js"></script>
+  <script src="/campSprites.js"></script>
   <script src="/campAssets.js"></script>
   <script src="/campPawns.js"></script>
+  <script src="/campCombat.js"></script>
   <script src="/campRenderer.js"></script>
   <script src="/pawnInspector.js"></script>
   <script src="/colonyWork.js"></script>
-  <script src="/campCombat.js"></script>
   <script src="/colonyBuild.js"></script>
   <script src="/tutorial.js"></script>
   <script src="/audio.js"></script>

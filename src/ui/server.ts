@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -245,6 +245,33 @@ export function createUiServer(saveDir?: string) {
       if (reqUrl.pathname === '/mapRenderer.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'mapRenderer.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname.startsWith('/assets/')) {
+        const assetName = reqUrl.pathname.slice('/assets/'.length);
+        if (/^[a-z0-9_.-]+\.(png|jpg|jpeg|webp)$/i.test(assetName)) {
+          const assetPath = join(PUBLIC_DIR, 'assets', assetName);
+          if (existsSync(assetPath)) {
+            const mime = assetName.endsWith('.png')
+              ? 'image/png'
+              : assetName.endsWith('.webp')
+                ? 'image/webp'
+                : 'image/jpeg';
+            res.writeHead(200, {
+              'Content-Type': mime,
+              'Cache-Control': 'public, max-age=86400',
+            });
+            res.end(readFileSync(assetPath));
+            return;
+          }
+        }
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      if (reqUrl.pathname === '/campSprites.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'campSprites.js'), 'utf8'));
         return;
       }
       if (reqUrl.pathname === '/campAssets.js') {

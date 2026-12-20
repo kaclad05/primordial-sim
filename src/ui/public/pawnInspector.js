@@ -25,6 +25,29 @@
     `;
   }
 
+  function colonistAvatarSvg(a) {
+    let h = 0;
+    const key = String(a.id || a.name || '');
+    for (let i = 0; i < key.length; i++) h = ((h << 5) - h + key.charCodeAt(i)) | 0;
+    const idx = Math.abs(h);
+    const skins = ['#f1c9a5', '#e4b38b', '#d19a6e', '#b98258', '#f5d6ba'];
+    const hairs = ['#2d1e14', '#5c3820', '#8a5a32', '#3a3532', '#704224', '#a67b48'];
+    const roleColors = global.PrimordialCampPawns?.ROLE_COLORS || {};
+    const tunic = roleColors[a.role] || ['#6b4f35', '#4f6d4a', '#7c4a32', '#4a5f7a'][idx % 4];
+    const skin = skins[idx % skins.length];
+    const hair = hairs[(idx >> 3) % hairs.length];
+    const longHair = a.gender === 'female' || (idx % 5 === 0);
+    return `<svg viewBox="0 0 36 36" width="32" height="32" style="border-radius:50%;background:radial-gradient(circle at 30% 25%, rgba(255,235,190,0.22), rgba(20,16,12,0.92));border:1.5px solid ${a.drafted ? '#ef4444' : 'rgba(242,202,104,0.45)'}">
+      <ellipse cx="18" cy="33" rx="13" ry="10" fill="${tunic}"/>
+      ${longHair ? `<ellipse cx="18" cy="18" rx="9.2" ry="10.5" fill="${hair}"/>` : ''}
+      <circle cx="18" cy="16" r="7.5" fill="${skin}"/>
+      <path d="M10.5,14.5 C11,8 25,8 25.5,14.5 C23,11 13,11 10.5,14.5 Z" fill="${hair}"/>
+      <circle cx="15.3" cy="16.4" r="1.05" fill="#1e150e"/>
+      <circle cx="20.7" cy="16.4" r="1.05" fill="#1e150e"/>
+      <path d="M16,20 Q18,21.2 20,20" stroke="#7a4c32" stroke-width="1" fill="none" stroke-linecap="round"/>
+    </svg>`;
+  }
+
   function renderColonistBar(gameState, selectedAgentId, onSelect) {
     const bar = document.getElementById('colonistBar');
     if (!bar) return;
@@ -34,16 +57,15 @@
       return;
     }
     const icons = global.PrimordialCampPawns?.ACTION_ICONS || {};
-    const roleColors = global.PrimordialCampPawns?.ROLE_COLORS || {};
 
     bar.innerHTML = pop.map((a) => {
       const m = a.mood ?? 62;
       const sel = a.id === selectedAgentId ? 'active' : '';
       const alert = a.isSick || (a.mentalBreak && a.mentalBreak !== 'none') || a.hunger >= 75 || a.warmth <= 25;
-      const actIcon = a.mentalBreak && a.mentalBreak !== 'none' ? '🌀' : (icons[a.currentAction] || '•');
+      const badge = a.drafted ? '🛡' : a.mentalBreak && a.mentalBreak !== 'none' ? '🌀' : (a.injuries || []).some((i) => !i.tended) ? '🩹' : (icons[a.currentAction] || '');
       return `
         <button type="button" class="colonist-chip ${sel} ${alert ? 'alert' : ''}" data-cid="${esc(a.id)}">
-          <span class="colonist-dot" style="background:${roleColors[a.role] || '#8c6239'}">${actIcon}</span>
+          <span style="position:relative;display:inline-flex">${colonistAvatarSvg(a)}${badge ? `<span style="position:absolute;right:-4px;bottom:-3px;font-size:10px;filter:drop-shadow(0 1px 2px #000)">${badge}</span>` : ''}</span>
           <span class="colonist-name">${esc(a.name)}</span>
           <span class="colonist-mood"><span style="width:${m}%;background:${moodColor(m)}"></span></span>
         </button>

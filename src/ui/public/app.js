@@ -448,12 +448,39 @@ document.getElementById('stepSeasonBtn').addEventListener('click', () => apiPost
 document.getElementById('viewCampBtn').addEventListener('click', () => { leftViewMode = 'camp'; renderHud(); renderMap(); renderNpcBottomInspector(); });
 document.getElementById('viewWorldBtn').addEventListener('click', () => { leftViewMode = 'world'; renderHud(); renderMap(); });
 
+const drawerPanel = document.getElementById('drawerPanel');
+const drawerTitle = document.getElementById('drawerTitle');
+let drawerOpen = false;
+
+function syncDrawerUi() {
+  if (!drawerPanel) return;
+  drawerPanel.classList.toggle('hidden', !drawerOpen);
+  drawerPanel.classList.toggle('wide', activeTab === 'codex');
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    b.classList.toggle('active', drawerOpen && b.dataset.tab === activeTab);
+  });
+  if (drawerTitle) {
+    const activeBtn = document.querySelector(`.tab-btn[data-tab="${activeTab}"]`);
+    drawerTitle.textContent = activeBtn ? activeBtn.textContent : activeTab;
+  }
+}
+
+document.getElementById('drawerCloseBtn')?.addEventListener('click', () => {
+  drawerOpen = false;
+  syncDrawerUi();
+});
+
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    activeTab = btn.dataset.tab;
-    renderTab();
+    const nextTab = btn.dataset.tab;
+    if (drawerOpen && activeTab === nextTab) {
+      drawerOpen = false;
+    } else {
+      activeTab = nextTab;
+      drawerOpen = true;
+      renderTab();
+    }
+    syncDrawerUi();
   });
 });
 
@@ -476,25 +503,38 @@ document.getElementById('zoomResetBtn').addEventListener('click', () => {
 });
 
 const worldCanvas = document.getElementById('worldMap');
+function resizeWorldCanvas() {
+  const rect = worldCanvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(320, Math.floor(rect.width * dpr));
+  const h = Math.max(240, Math.floor(rect.height * dpr));
+  if (worldCanvas.width !== w || worldCanvas.height !== h) {
+    worldCanvas.width = w;
+    worldCanvas.height = h;
+    renderMap();
+  }
+}
+window.addEventListener('resize', resizeWorldCanvas);
 function screenToCanvasCoords(clientX, clientY) {
   const rect = worldCanvas.getBoundingClientRect();
   const canvasX = ((clientX - rect.left) / rect.width) * worldCanvas.width;
   const canvasY = ((clientY - rect.top) / rect.height) * worldCanvas.height;
   const worldX = (canvasX - worldCanvas.width / 2 - camera.panX) / camera.zoom + worldCanvas.width / 2;
   const worldY = (canvasY - worldCanvas.height / 2 - camera.panY) / camera.zoom + worldCanvas.height / 2;
-  return { worldX, worldY };
+  return { canvasX, canvasY, worldX, worldY };
 }
 
 function handleCanvasTap(clientX, clientY) {
   if (!gameState) return;
-  const { worldX, worldY } = screenToCanvasCoords(clientX, clientY);
+  const { canvasX, canvasY, worldX, worldY } = screenToCanvasCoords(clientX, clientY);
   if (leftViewMode === 'camp') {
-    const cx = (worldX / worldCanvas.width) * 100;
-    const cy = (worldY / worldCanvas.height) * 100;
+    const getPos = window.PrimordialCampRenderer?.getCampScreenPos;
     let closestNpc = null;
-    let bestD = 9;
+    let bestD = 38 * Math.max(0.85, camera.zoom);
     for (const a of gameState.alivePopulation || []) {
-      const d = Math.hypot((a.campX ?? 50) - cx, (a.campY ?? 50) - cy);
+      const p = window.PrimordialCampPawns?.getSmoothCampCoords(a) || { x: a.campX ?? 50, y: a.campY ?? 50 };
+      const sp = getPos ? getPos(p.x, p.y, worldCanvas, camera) : { x: worldX, y: worldY };
+      const d = Math.hypot(sp.x - canvasX, sp.y - canvasY);
       if (d < bestD) { bestD = d; closestNpc = a; }
     }
     if (closestNpc) {
@@ -502,18 +542,12 @@ function handleCanvasTap(clientX, clientY) {
       selectedObjectId = null;
       renderMap();
       renderNpcBottomInspector();
-      if (activeTab === 'clan') renderTab();
+      if (drawerOpen && activeTab === 'clan') renderTab();
       return;
     }
-    const objs = window.PrimordialCampRenderer.getInteractiveObjects?.() || [];
-    let closestObj = null;
-    let bestObjD = 12;
-    for (const obj of objs) {
-      const d = Math.hypot(obj.x - cx, obj.y - cy);
-      if (d <= (obj.r || 8) && d < bestObjD) { bestObjD = d; closestObj = obj; }
-    }
-    if (closestObj) {
-      selectedObjectId = closestObj.id;
+    const objId = window.PrimordialCampRenderer?.findCampObjectAt?.(canvasX, canvasY, worldCanvas, camera);
+    if (objId) {
+      selectedObjectId = objId;
       renderMap();
       renderNpcBottomInspector();
     }
@@ -765,4 +799,6 @@ renderAll = function () {
   prevDeathCount = totalDeaths;
 };
 
+resizeWorldCanvas();
+syncDrawerUi();
 fetchState();
