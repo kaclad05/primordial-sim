@@ -604,8 +604,8 @@ describe('SimulationEngine', () => {
 
   it('is compatible with defaultCraftingEngine and executes 100-year runs rapidly', () => {
     // Smoke test default constructor signature without options against real crafting engine
-    const smoke = new SimulationEngine({ years: 20, seed: 'sim-57' }).run();
-    expect(smoke.summary.seed).toBe('sim-57');
+    const smoke = new SimulationEngine({ years: 20, seed: 'sim-60' }).run();
+    expect(smoke.summary.seed).toBe('sim-60');
     expect(smoke.summary.yearsSimulated).toBe(20);
     expect(smoke.summary.highestTier).toBeGreaterThanOrEqual(1);
 

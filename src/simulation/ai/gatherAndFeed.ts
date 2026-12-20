@@ -92,6 +92,7 @@ export function executeGatherActions(
       const farmEff = farmTool ? farmTool.score : 1.0;
 
       if (
+        farmTool !== null &&
         state.season === 'spring' &&
         (state.biome.stocks['wild_grain'] ?? 0) >= 2 &&
         (state.biome.plantedCrops ?? 0) < Math.max(4, aliveAgents.length)
@@ -163,8 +164,11 @@ export function executeGatherActions(
         const hasSnare =
           (cache.storeCountsById.get('snare_trap') ?? 0) > 0 ||
           agent.inventory.some((i) => i.id === 'snare_trap');
-        const tameChance = hasSnare ? 0.06 : 0.025;
+        const knowsSnare =
+          hasSnare || state.discoveries.some((d) => d.itemId === 'snare_trap' && d.isCurrentlyKnown);
+        const tameChance = hasSnare ? 0.06 : 0.03;
         if (
+          knowsSnare &&
           state.season !== 'winter' &&
           currentHerd < maxHerd &&
           catalog.baseById.has('milk') &&

@@ -27,6 +27,8 @@ export interface GraveRecord {
   causeOfDeath: CauseOfDeath;
   campX: number;
   campY: number;
+  /** Czy zmarły został pochowany (wymaga odkrycia kopca grobowego) */
+  buried?: boolean;
 }
 
 export interface BiomeResources {

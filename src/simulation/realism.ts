@@ -1,12 +1,23 @@
 import type { Agent, CauseOfDeath, GraveRecord, WorkCategory, WorkPriorityLevel, WorldState } from '../types';
 
 /**
- * Records a grave/cairn at the camp clearing when a colonist dies.
- * Strictly deterministic using agent camp coords or a clean slot offset.
+ * Returns true if the settlement currently knows how to build graves/burial mounds.
+ */
+export function hasBurialKnowledge(state: WorldState): boolean {
+  return state.discoveries.some(
+    (d) => d.itemId === 'burial_mound' && d.isCurrentlyKnown,
+  );
+}
+
+/**
+ * Records a fallen colonist. Only marks the grave as built (buried: true)
+ * when the settlement has discovered burial mounds; otherwise remains unburied
+ * and no grave magically appears in the clearing.
  */
 export function addGraveForAgent(agent: Agent, cause: CauseOfDeath, state: WorldState): GraveRecord {
   if (!state.biome.graves) state.biome.graves = [];
   const idx = state.biome.graves.length;
+  const buried = hasBurialKnowledge(state);
   const grave: GraveRecord = {
     agentId: agent.id,
     name: agent.name,
@@ -15,6 +26,7 @@ export function addGraveForAgent(agent: Agent, cause: CauseOfDeath, state: World
     causeOfDeath: cause,
     campX: Math.round((11 + (idx % 4) * 6.5) * 10) / 10,
     campY: Math.round((78 + Math.floor(idx / 4) * 7.5) * 10) / 10,
+    buried,
   };
   // Keep up to 16 visible graves/memorials in the clearing (oldest stay in chronicle)
   if (state.biome.graves.length >= 16) {
@@ -22,6 +34,21 @@ export function addGraveForAgent(agent: Agent, cause: CauseOfDeath, state: World
   }
   state.biome.graves.push(grave);
   return grave;
+}
+
+/**
+ * Buries any previously unburied fallen colonists once burial_mound is discovered.
+ */
+export function buryPendingDead(state: WorldState): number {
+  if (!state.biome.graves || state.biome.graves.length === 0) return 0;
+  let buriedCount = 0;
+  for (const g of state.biome.graves) {
+    if (g.buried === false) {
+      g.buried = true;
+      buriedCount += 1;
+    }
+  }
+  return buriedCount;
 }
 
 /**

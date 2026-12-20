@@ -360,5 +360,41 @@ export function performBindPair(
     }
 
 
+    // 8. Kopiec grobowy / pochówek (kamień + kość -> kopiec grobowy, Tier 1)
+    const isCairnStone = (item: Item) =>
+      hasTrait(item, 'lithic') && !hasTrait(item, 'blade_head') && !hasTrait(item, 'hafted_tool');
+    if ((isCairnStone(a) && isRawBone(b)) || (isCairnStone(b) && isRawBone(a))) {
+      const mound = buildItem({
+        id: 'burial_mound',
+        name: 'Burial Mound',
+        namePl: 'kopiec grobowy',
+        tier: 1,
+        traits: ['morale', 'burial'],
+        properties: {
+          hardness: 7.0,
+          sharpness: 0,
+          flexibility: 0.5,
+          flammability: 0,
+          conductivity: 0.5,
+          edibility: 0,
+          weight: 9.0,
+        },
+        thermalPoint: 9,
+        recipeId: 'bind_burial_mound',
+        components: [a.id, b.id].sort(),
+        instanceId: nextId,
+      });
+
+      return succeed({
+        action: 'bind',
+        inputs,
+        item: mound,
+        recipeId: 'bind_burial_mound',
+        requiredHeat: 0,
+        consumedInputIndices: [0, 1],
+      });
+    }
+
+
   return null;
 }

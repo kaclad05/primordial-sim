@@ -102,6 +102,7 @@ const RAW_TECH_NODES: TechCatalogNode[] = [
 
   // Culture, Writing & Archives
   { itemId: 'bone_amulet', itemNamePl: 'kościany amulet', tier: 1, branch: 'culture', action: 'bind', inputIds: ['bone', 'cordage'] },
+  { itemId: 'burial_mound', itemNamePl: 'kopiec grobowy', itemNameEn: 'burial mound', tier: 1, branch: 'culture', action: 'bind', inputIds: ['sharp_stone', 'bone'] },
   { itemId: 'stylus', itemNamePl: 'rylec', tier: 3, branch: 'culture', action: 'strike', inputIds: ['bone', 'whetstone'] },
   { itemId: 'clay_tablet', itemNamePl: 'gliniana tabliczka', tier: 4, branch: 'culture', action: 'strike', inputIds: ['shaped_clay', 'stylus'] },
   { itemId: 'leather_scroll', itemNamePl: 'zwój skórzany', tier: 4, branch: 'culture', action: 'bind', inputIds: ['cured_hide', 'stylus'] },

@@ -227,8 +227,8 @@
       hitObjects.push({ id: 'hearth', x: 50, y: 48, r: 7 });
     }
 
-    // Real graves/memorials for fallen colonists
-    const graves = b.graves || [];
+    // Real graves/memorials (only drawn after burial_mound is discovered and built)
+    const graves = (b.graves || []).filter((g) => g.buried !== false);
     for (const g of graves) {
       const gid = `grave:${g.agentId}`;
       A.drawGrave(ctx, W * (g.campX / 100), H * (g.campY / 100), season, selectedObjectId === gid);
@@ -250,7 +250,15 @@
       hitObjects.push({ id: 'workshop', x: 40, y: 68, r: 8 });
     }
     if (hasMine) {
-      A.drawOreMine(ctx, W * 0.84, H * 0.76, oreTotal, stocks.coal || 0, selectedObjectId === 'mine', isEn ? '⛏ Ore' : '⛏ Złoża');
+      const hasPickaxe =
+        discIds.has('stone_pickaxe') ||
+        discIds.has('bronze_pickaxe') ||
+        discIds.has('iron_pickaxe') ||
+        discIds.has('steel_pickaxe');
+      const oreLabel = hasPickaxe
+        ? (isEn ? '⛏ Mine' : '⛏ Kopalnia')
+        : (isEn ? '🪨 Ore outcrop' : '🪨 Wychodnia rudy');
+      A.drawOreMine(ctx, W * 0.84, H * 0.76, oreTotal, stocks.coal || 0, selectedObjectId === 'mine', oreLabel);
       hitObjects.push({ id: 'mine', x: 84, y: 76, r: 8 });
     }
     if (hasFarm) {

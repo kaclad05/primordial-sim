@@ -47,6 +47,7 @@ export type MaterialTrait =
   | 'vitreous'
   | 'medicinal'
   | 'morale'
+  | 'burial'
   | 'lighting'
   | 'bellows'
   | 'hearth';

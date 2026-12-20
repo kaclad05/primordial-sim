@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Agent, WorldState } from '../../types';
 import { createInjury, getInjuryWorkMultiplier, processAgentInjuries } from '../injuries';
 import { SimulationEngine } from '../engine';
+import { defaultCraftingEngine } from '../../crafting';
 import {
   addGraveForAgent,
   applySeasonalFoodSpoilage,
+  buryPendingDead,
   getWorkPriorityMultiplier,
+  hasBurialKnowledge,
 } from '../realism';
 
 function makeAgent(overrides: Partial<Agent> = {}): Agent {
@@ -102,8 +105,23 @@ describe('RimWorld Realism: Injuries, Graves, Spoilage, and Work Priorities', ()
     expect(agent.injuries?.some((i) => i.kind === 'frostbite')).toBe(true);
   });
 
-  it('places deterministic graves on death and caps visible memorials at 16', () => {
+  it('gates graves behind burial_mound discovery and caps visible memorials at 16', () => {
     const state = makeState();
+    expect(hasBurialKnowledge(state)).toBe(false);
+    const first = addGraveForAgent(makeAgent({ id: 'dead-first', name: 'Marek', age: 35 }), 'accident', state);
+    expect(first.buried).toBe(false);
+
+    // Discover & craft burial_mound emergently using sharp_stone + bone via bind
+    const stone = defaultCraftingEngine.createBaseItem('sharp_stone');
+    const bone = defaultCraftingEngine.createBaseItem('bone');
+    const craftRes = defaultCraftingEngine.performAction('bind', [stone, bone]);
+    expect(craftRes.success).toBe(true);
+    expect(craftRes.item?.id).toBe('burial_mound');
+
+    const buriedCount = buryPendingDead(state);
+    expect(buriedCount).toBe(1);
+    expect(state.biome.graves?.[0]?.buried).toBe(true);
+
     for (let i = 0; i < 18; i++) {
       addGraveForAgent(makeAgent({ id: `dead-${i}`, name: `Osadnik ${i}`, age: 40 }), 'old_age', state);
     }

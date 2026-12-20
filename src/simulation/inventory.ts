@@ -3,6 +3,7 @@ import { type TickCache, type ToolLookup, addStoreItemToCache, removeStoreAt } f
 import type { MaterialCatalog } from './catalog';
 import type { BalanceConfig } from './config';
 import { computeCampHeat } from './ecosystem';
+import { buryPendingDead } from './realism';
 import type { SeededRNG } from './rng';
 import { ensureAgentExperience, updateAgentRole } from './society';
 
@@ -60,6 +61,11 @@ export function storeCraftedItem(
   if (item.traits.includes('written_record')) {
     state.biome.hasWrittenRecords = true;
     pushToCommunalStore(state, item, config, cache);
+    return;
+  }
+
+  if (item.traits.includes('burial') || item.id === 'burial_mound') {
+    buryPendingDead(state);
     return;
   }
 

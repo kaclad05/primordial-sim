@@ -292,6 +292,11 @@ export function pickExperimentCandidate(
       const res = tryAccept('rub', [rng.pick(grains), rng.pick(lithics)]);
       if (res) return res;
     } else if (mech === 7 && bones.length > 0 && lithics.length > 0) {
+      const hasUnburied = state.biome.graves?.some((g) => g.buried === false);
+      if (hasUnburied && rng.chance(0.55)) {
+        const res = tryAccept('bind', [rng.pick(lithics), rng.pick(bones)]);
+        if (res) return res;
+      }
       const heavyWoods = woods.filter((w) => w.item.properties.weight >= 4);
       if (heavyWoods.length > 0 && rng.chance(0.35)) {
         const res = tryAccept('bind', [rng.pick(heavyWoods), rng.pick(bones)]);

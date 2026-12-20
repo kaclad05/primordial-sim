@@ -100,6 +100,16 @@
       alerts.push({ sev: 'warn', text: isEn ? 'No shelter' : 'Brak schronień', targetType: 'npc', targetId: pop[0].id });
     }
 
+    const unburiedCount = (b.graves || []).filter((g) => g.buried === false).length;
+    if (unburiedCount > 0 && pop.length > 0) {
+      alerts.push({
+        sev: 'warn',
+        text: isEn ? `Unburied dead (${unburiedCount})` : `Niepochowani (${unburiedCount}) — odkryj grób`,
+        targetType: 'npc',
+        targetId: pop[0].id,
+      });
+    }
+
     for (const a of pop) {
       if (a.mentalBreak && a.mentalBreak !== 'none') {
         alerts.push({ sev: 'crit', text: `🌀 ${a.name}`, targetType: 'npc', targetId: a.id });
