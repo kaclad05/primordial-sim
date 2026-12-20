@@ -84,39 +84,39 @@ button.active, button.primary {
 /* Top-Left Floating Status Bar */
 .hud-top-left {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: 10px;
+  left: 10px;
   z-index: 20;
-  padding: 7px 11px;
+  padding: 6px 9px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-width: min(410px, 46vw);
+  gap: 4px;
+  width: 318px;
 }
-.hud-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.era-badge { color: var(--gold-bright); font-size: 0.82rem; font-weight: 700; }
-.hud-meta { font-size: 0.74rem; color: var(--ink-dim); }
+.hud-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.era-badge { color: var(--gold-bright); font-size: 0.76rem; font-weight: 700; }
+.hud-meta { font-size: 0.69rem; color: var(--ink-dim); }
 .res-chip {
   background: rgba(0, 0, 0, 0.36);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.74rem;
+  padding: 1px 7px;
+  font-size: 0.7rem;
   font-weight: 600;
 }
 
 /* Top-Center Floating Colonist Portrait Bar */
 .colonist-bar-floating {
   position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 10px;
+  left: 338px;
+  right: 215px;
   z-index: 20;
   display: flex;
-  gap: 6px;
-  max-width: 44vw;
+  justify-content: center;
+  gap: 5px;
   overflow-x: auto;
-  padding: 4px 6px;
+  padding: 2px 4px;
   scrollbar-width: none;
 }
 .colonist-bar-floating::-webkit-scrollbar { display: none; }
@@ -124,13 +124,13 @@ button.active, button.primary {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 5px 8px;
-  background: rgba(18, 14, 10, 0.82);
+  gap: 2px;
+  padding: 4px 5px;
+  background: rgba(18, 14, 10, 0.84);
   backdrop-filter: blur(8px);
   border: 1.5px solid rgba(204, 161, 78, 0.28);
   border-radius: 9px;
-  min-width: 68px;
+  min-width: 60px;
   flex-shrink: 0;
   box-shadow: 0 4px 14px rgba(0,0,0,0.4);
 }
@@ -140,36 +140,30 @@ button.active, button.primary {
   transform: translateY(-2px);
 }
 .colonist-chip.alert { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.45); }
-.colonist-dot {
-  width: 26px; height: 26px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 0.8rem; border: 1.5px solid rgba(255, 245, 220, 0.35);
-  box-shadow: inset 0 -3px 6px rgba(0,0,0,0.35);
-}
-.colonist-name { font-size: 0.67rem; font-weight: 600; color: var(--ink-light); white-space: nowrap; }
-.colonist-mood { width: 100%; height: 3.5px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
+.colonist-name { font-size: 0.62rem; font-weight: 600; color: var(--ink-light); white-space: nowrap; max-width: 58px; overflow: hidden; text-overflow: ellipsis; }
+.colonist-mood { width: 100%; height: 3px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
 .colonist-mood span { display: block; height: 100%; }
 
 /* Top-Right Utility Bar + Alerts */
 .hud-top-right {
   position: fixed;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 6px;
 }
-.utility-bar { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }
-.lang-select { padding: 4px 6px; font-size: 0.74rem; }
+.utility-bar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
+.lang-select { padding: 3px 5px; font-size: 0.72rem; }
 
-.alert-stack { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; max-width: 230px; }
+.alert-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; max-width: 210px; }
 .rim-alert {
-  font-size: 0.73rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 8px;
+  padding: 4px 9px;
+  border-radius: 7px;
   text-align: right;
   border: 1px solid;
   backdrop-filter: blur(8px);
@@ -181,12 +175,12 @@ button.active, button.primary {
 /* Compact Floating Tutorial Toast */
 .tutorial-toast {
   position: fixed;
-  top: 84px;
-  left: 12px;
+  top: 104px;
+  left: 10px;
   z-index: 19;
-  max-width: 340px;
-  padding: 9px 12px;
-  font-size: 0.76rem;
+  max-width: 318px;
+  padding: 8px 11px;
+  font-size: 0.74rem;
   color: var(--ink-light);
 }
 .tutorial-toast.hidden { display: none; }
@@ -194,35 +188,35 @@ button.active, button.primary {
 /* Bottom-Left Floating Context Inspector */
 .floating-inspector {
   position: fixed;
-  bottom: 14px;
-  left: 12px;
+  bottom: 10px;
+  left: 10px;
   z-index: 20;
-  width: min(360px, 34vw);
-  max-height: 245px;
+  width: 294px;
+  max-height: 220px;
   overflow-y: auto;
-  padding: 10px 12px;
-  font-size: 0.78rem;
+  padding: 9px 11px;
+  font-size: 0.74rem;
 }
 
 /* Bottom-Center Command Dock */
 .command-dock {
   position: fixed;
-  bottom: 14px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 8px;
-  max-width: calc(100vw - 24px);
+  gap: 3px;
+  padding: 5px 6px;
+  max-width: 604px;
   overflow-x: auto;
 }
-.dock-view-switch { display: flex; gap: 4px; }
-.dock-divider { width: 1px; height: 22px; background: rgba(204, 161, 78, 0.3); margin: 0 3px; }
+.dock-view-switch { display: flex; gap: 3px; }
+.dock-divider { width: 1px; height: 20px; background: rgba(204, 161, 78, 0.3); margin: 0 2px; }
 .dock-btn {
-  padding: 6px 10px;
-  font-size: 0.76rem;
+  padding: 5px 7px;
+  font-size: 0.7rem;
   white-space: nowrap;
   background: transparent;
   border-color: transparent;
@@ -237,25 +231,26 @@ button.active, button.primary {
 /* Bottom-Right Time & Camera Pod */
 .time-pod {
   position: fixed;
-  bottom: 14px;
-  right: 12px;
+  bottom: 10px;
+  right: 10px;
   z-index: 20;
-  padding: 6px 8px;
+  padding: 5px 7px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-width: 300px;
 }
-.speed-strip, .step-strip { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
-.speed-strip button, .step-strip button { padding: 3px 7px; font-size: 0.72rem; min-height: 24px; }
+.speed-strip, .step-strip { display: flex; align-items: center; gap: 3px; justify-content: flex-end; }
+.speed-strip button, .step-strip button { padding: 3px 6px; font-size: 0.68rem; min-height: 22px; }
 .cam-sep { width: 1px; height: 14px; background: rgba(204, 161, 78, 0.28); margin: 0 2px; }
 
 /* Right Slide-Over Drawer (dark obsidian-glass matching game world!) */
 .drawer-panel {
   position: fixed;
-  top: 72px;
-  right: 12px;
-  bottom: 84px;
-  width: min(460px, calc(100vw - 24px));
+  top: 96px;
+  right: 10px;
+  bottom: 78px;
+  width: min(440px, calc(100vw - 20px));
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -263,7 +258,7 @@ button.active, button.primary {
   background: var(--glass-strong);
   transition: width 0.22s ease, opacity 0.2s ease;
 }
-.drawer-panel.wide { width: min(820px, calc(100vw - 24px)); }
+.drawer-panel.wide { width: min(940px, calc(100vw - 20px)); }
 .drawer-panel.hidden { display: none; }
 .drawer-header {
   display: flex;
@@ -360,8 +355,8 @@ th { color: var(--ink-dim); font-weight: 600; }
 .tech-tree-svg { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; }
 .tech-edge { fill: none; stroke: rgba(204, 161, 78, 0.30); stroke-width: 1.8; }
 .tech-edge.active { stroke: #f2ca68; stroke-width: 2.8; }
-.tech-tree-cols { position: relative; z-index: 2; display: flex; gap: 18px; align-items: flex-start; min-width: max-content; }
-.tech-tier-col { min-width: 158px; max-width: 176px; display: flex; flex-direction: column; gap: 6px; }
+.tech-tree-cols { position: relative; z-index: 2; display: flex; gap: 12px; align-items: flex-start; min-width: max-content; }
+.tech-tier-col { min-width: 156px; max-width: 168px; display: flex; flex-direction: column; gap: 6px; }
 .tech-tier-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gold-bright); background: rgba(207, 158, 63, 0.18); padding: 4px 6px; border-radius: 6px; text-align: center; }
 .tech-tier-nodes { display: flex; flex-direction: column; gap: 6px; }
 .tech-node { background: rgba(34, 27, 20, 0.88); border: 1px solid rgba(204, 161, 78, 0.24); border-radius: 7px; padding: 6px 8px; cursor: pointer; }

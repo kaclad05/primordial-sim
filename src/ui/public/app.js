@@ -335,7 +335,7 @@ function renderTab() {
   }
 
   if (activeTab === 'build') {
-    window.ColonyBuild?.renderBuildTab(el, gameState, locale, {
+    window.ColonyBuild?.renderBuildTab(el, gameState, gameState.locale || 'pl', {
       onQueueBlueprint: (kind) => apiPost('/api/game/blueprint', { kind }),
       onCancelBlueprint: (blueprintId) => apiPost('/api/game/blueprint/cancel', { blueprintId }),
       onToggleZone: (zoneId, enabled) => apiPost('/api/game/stockpile', { zoneId, enabled }),

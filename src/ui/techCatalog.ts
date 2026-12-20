@@ -109,6 +109,30 @@ const RAW_TECH_NODES: TechCatalogNode[] = [
   { itemId: 'glass_beads', itemNamePl: 'szklane paciorki', tier: 5, branch: 'culture', action: 'bind', inputIds: ['glass_vessel', 'cordage'] },
 ];
 
+const BASE_PL_NAMES: Record<string, string> = {
+  stick: 'patyk',
+  wood: 'drewno',
+  sharp_stone: 'ostry kamień',
+  flint: 'krzemień',
+  vine: 'pnącze',
+  clay: 'glina',
+  berries: 'jagody',
+  meat: 'mięso',
+  hide: 'skóra',
+  bone: 'kość',
+  wild_grain: 'dzikie zboże',
+  herbs: 'zioła',
+  milk: 'mleko',
+  quartz_sand: 'piasek kwarcowy',
+  coal: 'węgiel',
+  copper_ore: 'ruda miedzi',
+  tin_ore: 'ruda cyny',
+  iron_ore: 'ruda żelaza',
+};
+
+const ALL_PL_NAMES: Record<string, string> = { ...BASE_PL_NAMES };
+for (const n of RAW_TECH_NODES) ALL_PL_NAMES[n.itemId] = n.itemNamePl;
+
 export function buildFullTechCatalog(locale: Locale) {
   return RAW_TECH_NODES.map((n) => ({
     itemId: n.itemId,
@@ -120,7 +144,7 @@ export function buildFullTechCatalog(locale: Locale) {
     branch: n.branch,
     action: n.action,
     inputIds: n.inputIds,
-    inputNames: n.inputIds.map((id) => getItemName(id, locale, id)),
+    inputNames: n.inputIds.map((id) => getItemName(id, locale, ALL_PL_NAMES[id] ?? id)),
     requiresFire: Boolean(n.requiresFire),
     requiresKiln: Boolean(n.requiresKiln),
   }));

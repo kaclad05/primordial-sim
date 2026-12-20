@@ -37,7 +37,7 @@
     const skin = skins[idx % skins.length];
     const hair = hairs[(idx >> 3) % hairs.length];
     const longHair = a.gender === 'female' || (idx % 5 === 0);
-    return `<svg viewBox="0 0 36 36" width="32" height="32" style="border-radius:50%;background:radial-gradient(circle at 30% 25%, rgba(255,235,190,0.22), rgba(20,16,12,0.92));border:1.5px solid ${a.drafted ? '#ef4444' : 'rgba(242,202,104,0.45)'}">
+    return `<svg viewBox="0 0 36 36" width="28" height="28" style="border-radius:50%;background:radial-gradient(circle at 30% 25%, rgba(255,235,190,0.22), rgba(20,16,12,0.92));border:1.5px solid ${a.drafted ? '#ef4444' : 'rgba(242,202,104,0.45)'}">
       <ellipse cx="18" cy="33" rx="13" ry="10" fill="${tunic}"/>
       ${longHair ? `<ellipse cx="18" cy="18" rx="9.2" ry="10.5" fill="${hair}"/>` : ''}
       <circle cx="18" cy="16" r="7.5" fill="${skin}"/>
