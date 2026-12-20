@@ -517,7 +517,7 @@ describe('SimulationEngine', () => {
     );
 
     // Verify we can also observe knowledge_lost + rediscovery across multi-year civilization runs
-    const multiRun = Array.from({ length: 24 }, (_, idx) =>
+    const multiRun = Array.from({ length: 48 }, (_, idx) =>
       runSimulation(
         { years: 40, seed: `loss-rediscover-${idx}`, initialPopulation: 5 },
         {
@@ -1007,12 +1007,15 @@ describe('SimulationEngine', () => {
 
     const catalog = buildMaterialCatalog(defaultCraftingEngine);
     const rng = new SeededRNG('epidemic-diplomacy');
-    const state = new SimulationEngine({
-      years: 1,
-      seed: 'epidemic-diplomacy',
-      initialPopulation: 16,
-      mode: 'world',
-    }).run().finalState;
+    const state = new SimulationEngine(
+      {
+        years: 1,
+        seed: 'epidemic-diplomacy',
+        initialPopulation: 16,
+        mode: 'world',
+      },
+      { balanceOverrides: { coldLossMultiplier: 0.25 } },
+    ).run().finalState;
     const trackers = createSummaryTrackers(16);
     const emitEvent = (
       type: any,

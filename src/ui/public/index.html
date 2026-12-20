@@ -66,6 +66,7 @@
       <div class="colonist-bar" id="colonistBar"></div>
       <div class="map-canvas-wrap">
         <canvas id="worldMap" width="520" height="520"></canvas>
+        <div class="alert-stack" id="alertStack"></div>
         <div class="map-tooltip hidden" id="mapTooltip"></div>
       </div>
       <div class="ecology-bar" id="ecologyInspector">
@@ -73,10 +74,11 @@
       </div>
     </section>
 
-    <!-- Right: Parchment Chronicle, Directives, Codex, Clan -->
+    <!-- Right: Parchment Chronicle, Directives, Work, Codex, Clan -->
     <section class="parchment-panel">
       <nav class="tab-bar">
         <button class="tab-btn active" data-tab="chronicle" type="button" id="tabChronicleBtn">Kronika</button>
+        <button class="tab-btn" data-tab="work" type="button" id="tabWorkBtn">Praca</button>
         <button class="tab-btn" data-tab="directives" type="button" id="tabDirectivesBtn">Dyrektywy</button>
         <button class="tab-btn" data-tab="codex" type="button" id="tabCodexBtn">Księga Odkryć</button>
         <button class="tab-btn" data-tab="clan" type="button" id="tabClanBtn">Ród i Osadnicy</button>
@@ -95,6 +97,7 @@
   <script src="/campPawns.js"></script>
   <script src="/campRenderer.js"></script>
   <script src="/pawnInspector.js"></script>
+  <script src="/colonyWork.js"></script>
   <script src="/tutorial.js"></script>
   <script src="/audio.js"></script>
   <script src="/chronicle.js"></script>

@@ -138,6 +138,19 @@ export function createUiServer(saveDir?: string) {
           ),
         );
       }
+      if (reqUrl.pathname === '/api/game/work-priority' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(
+          res,
+          200,
+          manager.setWorkPriority(
+            String(body.agentId ?? ''),
+            body.category as never,
+            Number(body.priority ?? 3) as never,
+            (body.lang as Locale) ?? lang,
+          ),
+        );
+      }
       if (reqUrl.pathname === '/api/game/role' && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(
@@ -194,6 +207,11 @@ export function createUiServer(saveDir?: string) {
       if (reqUrl.pathname === '/campPawns.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'campPawns.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/colonyWork.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'colonyWork.js'), 'utf8'));
         return;
       }
       if (reqUrl.pathname === '/pawnInspector.js') {

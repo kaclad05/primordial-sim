@@ -3,6 +3,8 @@ import {
   applyDirectivesToCraftNeedScore,
   applyDirectivesToScores,
 } from '../directivesSupport';
+import { getInjuryWorkMultiplier } from '../injuries';
+import { getWorkPriorityMultiplier } from '../realism';
 import { findDamagedToolForSharpening, hasWhetstoneAvailable } from '../world';
 import { countToolsAtOrAboveTierCached, hasAnyFoodAvailable, hasInputsAvailableFast } from './inputs';
 import {
@@ -337,11 +339,12 @@ export function planAgentDecision(
     experimentScore,
   };
   applyDirectivesToScores(state, agent, directiveScores);
-  forageScore = directiveScores.forageScore;
-  huntScore = directiveScores.huntScore;
-  mineScore = directiveScores.mineScore;
-  craftScore = directiveScores.craftScore;
-  experimentScore = directiveScores.experimentScore;
+  const injMult = getInjuryWorkMultiplier(agent);
+  forageScore = directiveScores.forageScore * getWorkPriorityMultiplier(agent, 'forage') * injMult;
+  huntScore = directiveScores.huntScore * getWorkPriorityMultiplier(agent, 'hunt') * injMult;
+  mineScore = directiveScores.mineScore * getWorkPriorityMultiplier(agent, 'mine') * injMult;
+  craftScore = directiveScores.craftScore * getWorkPriorityMultiplier(agent, 'craft') * injMult;
+  experimentScore = directiveScores.experimentScore * getWorkPriorityMultiplier(agent, 'research');
 
   let bestAction: AgentAction = 'forage';
   let bestScore = Number.NEGATIVE_INFINITY;

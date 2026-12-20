@@ -180,4 +180,11 @@ export type PlayerCommand =
       settlementId: string;
       agentId: string;
       role: AgentRole | null;
+    }
+  | {
+      type: 'set_work_priority';
+      tick: number;
+      agentId: string;
+      category: import('./agent').WorkCategory;
+      priority: import('./agent').WorkPriorityLevel;
     };

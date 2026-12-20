@@ -183,17 +183,20 @@ export class InteractiveSimulationSession {
     return resolved;
   }
 
+  setWorkPriority(agentId: string, category: import('../types').WorkCategory, priority: import('../types').WorkPriorityLevel): boolean {
+    const a = this.runtime.state.population.find((p) => p.id === agentId);
+    if (!a) return false;
+    this.commandLog.push({ type: 'set_work_priority', tick: this.runtime.state.totalTicks, agentId, category, priority });
+    a.workPriorities = { ...(a.workPriorities ?? {}), [category]: priority };
+    return true;
+  }
+
   applyCommand(cmd: PlayerCommand): void {
     switch (cmd.type) {
-      case 'set_directives':
-        this.setDirectives(cmd.settlementId, cmd.directives);
-        break;
-      case 'assign_role':
-        this.assignRole(cmd.settlementId, cmd.agentId, cmd.role);
-        break;
-      case 'resolve_dilemma':
-        this.resolveDilemma(cmd.instanceId, cmd.choiceId);
-        break;
+      case 'set_directives': this.setDirectives(cmd.settlementId, cmd.directives); break;
+      case 'assign_role': this.assignRole(cmd.settlementId, cmd.agentId, cmd.role); break;
+      case 'resolve_dilemma': this.resolveDilemma(cmd.instanceId, cmd.choiceId); break;
+      case 'set_work_priority': this.setWorkPriority(cmd.agentId, cmd.category, cmd.priority); break;
     }
   }
 

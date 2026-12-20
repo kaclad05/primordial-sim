@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import type { PlannedDecision } from './ai';
 import type { BalanceConfig } from './config';
+import { processAgentInjuries } from './injuries';
 import { updateAgentMoodAndThoughts } from './mood';
 import type { SeededRNG } from './rng';
 import {
@@ -158,6 +159,12 @@ export function applyAgentPhysiologyAndAging(
         killAgent(agent, 'old_age', state, catalog, trackers, balance, emitEvent, cache);
         continue;
       }
+    }
+
+    processAgentInjuries(agent, state, balance.ticksPerSeason > 20);
+    if (agent.health <= 0) {
+      killAgent(agent, 'accident', state, catalog, trackers, balance, emitEvent, cache);
+      continue;
     }
 
     updateAgentMoodAndThoughts(agent, state);

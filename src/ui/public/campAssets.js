@@ -503,6 +503,47 @@
     ctx.restore();
   }
 
+  function drawGrave(ctx, x, y, season, selected) {
+    drawSelectionRing(ctx, x, y, 13, selected);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 8, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Stone cairn mound
+    ctx.fillStyle = '#57534e';
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 6.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Upright wooden/stone marker
+    ctx.fillStyle = season === 'winter' ? '#cbd5e1' : '#78716c';
+    ctx.fillRect(-2.5, -8, 5, 9);
+    ctx.strokeRect(-2.5, -8, 5, 9);
+    if (season !== 'winter') {
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(4, 2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFireRadiusRing(ctx, hx, hy, heatLevel) {
+    const r = 46 + Math.min(10, heatLevel || 5) * 7;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.arc(hx, hy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   global.PrimordialCampAssets = {
     drawSelectionRing,
     drawObjectLabel,
@@ -521,5 +562,7 @@
     drawGranary,
     drawArchiveShrine,
     drawWildAnimal,
+    drawGrave,
+    drawFireRadiusRing,
   };
 })(window);

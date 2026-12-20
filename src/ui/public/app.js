@@ -88,6 +88,8 @@ function renderHud() {
   document.getElementById('hudGoals').textContent = `🏆 ${epochProgress.completedGoalIds.length}/${epochProgress.totalGoalsCount}`;
 
   document.getElementById('tabChronicleBtn').textContent = d.tabs.chronicle;
+  const workBtn = document.getElementById('tabWorkBtn');
+  if (workBtn) workBtn.textContent = isEn ? 'Work' : 'Praca';
   document.getElementById('tabDirectivesBtn').textContent = isEn ? 'Directives' : 'Dyrektywy';
   document.getElementById('tabCodexBtn').textContent = d.tabs.discoveries;
   document.getElementById('tabClanBtn').textContent = d.tabs.population;
@@ -177,6 +179,29 @@ function renderObjectInspector(el, objectId) {
       hint: isEn ? 'Protects crops from drought and supplies clay & quartz sand.' : 'Chroni uprawy przed suszą oraz dostarcza gliny i piasku.',
     },
   };
+  if (objectId.startsWith('grave:')) {
+    const gid = objectId.slice(6);
+    const grave = (b.graves || []).find((g) => g.agentId === gid);
+    if (!grave) return false;
+    const causes = {
+      starvation: isEn ? 'starvation' : 'głodu',
+      hypothermia: isEn ? 'hypothermia' : 'wychłodzenia',
+      old_age: isEn ? 'old age' : 'podeszłego wieku',
+      conflict: isEn ? 'conflict' : 'walki w osadzie',
+      accident: isEn ? 'accident' : 'nieszczęśliwego wypadku',
+    };
+    el.innerHTML = `
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+        <strong>🪦 ${grave.name} (${grave.age} ${isEn ? 'y' : 'l'})</strong>
+        <span style="color:#e5b853;font-size:0.76rem">${isEn ? 'Memorial Cairn' : 'Kurhan / Mogiła'}</span>
+      </div>
+      <div style="font-size:0.78rem;margin-top:4px;color:#d6c7b2">
+        ${isEn ? 'Died in Year' : 'Zmarł(a) w roku'} ${grave.deathYear} — ${isEn ? 'cause' : 'przyczyna'}: ${causes[grave.causeOfDeath] || grave.causeOfDeath}.
+      </div>
+    `;
+    return true;
+  }
+
   const info = entries[objectId];
   if (!info) return false;
   el.innerHTML = `
@@ -192,6 +217,17 @@ function renderObjectInspector(el, objectId) {
 function renderNpcBottomInspector() {
   const el = document.getElementById('ecologyInspector');
   if (!gameState || leftViewMode !== 'camp') return;
+
+  window.PrimordialColonyWork?.renderAlertStack(gameState, (type, id) => {
+    if (type === 'npc') {
+      selectedAgentId = id;
+      selectedObjectId = null;
+    } else {
+      selectedObjectId = id;
+    }
+    renderMap();
+    renderNpcBottomInspector();
+  });
 
   window.PrimordialPawnInspector?.renderColonistBar(gameState, selectedAgentId, (id) => {
     selectedAgentId = id;
@@ -266,6 +302,13 @@ function renderTab() {
 
     const linesHtml = [...gameState.chronicleLines].reverse().map((l) => `<div class="chronicle-entry">${l}</div>`).join('');
     el.innerHTML = `${dilemmasHtml}${linesHtml || `<p>${isEn ? 'The chronicle awaits its first deeds.' : 'Kronika czeka na pierwsze czyny.'}</p>`}`;
+    return;
+  }
+
+  if (activeTab === 'work') {
+    window.PrimordialColonyWork?.renderWorkTab(el, gameState, (agentId, category, priority) => {
+      apiPost('/api/game/work-priority', { agentId, category, priority });
+    });
     return;
   }
 
@@ -656,6 +699,7 @@ const origRenderAll = renderAll;
 renderAll = function () {
   origRenderAll();
   if (!gameState) return;
+  window.PrimordialColonyWork?.trackWorldPopups(gameState, performance.now());
   if (gameState.steamDemo?.limitReached && !demoModalShown) {
     demoModalShown = true;
     const isEn = gameState.locale === 'en';

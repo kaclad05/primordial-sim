@@ -265,10 +265,27 @@
     }
     ctx.restore();
 
+    // Carried hauling bundle when gathering/hunting/mining
+    if (a.currentAction === 'forage' || a.currentAction === 'hunt' || a.currentAction === 'mine') {
+      const bundleCol =
+        a.currentAction === 'forage' ? '#92400e' :
+        a.currentAction === 'hunt' ? '#b91c1c' :
+        '#64748b';
+      ctx.fillStyle = bundleCol;
+      ctx.strokeStyle = '#18130e';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-12, 2, 6, 7, 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // RimWorld Mood / Mental Break / Need Bubble
     const mood = a.mood ?? 62;
+    const hasUntended = (a.injuries || []).some((i) => !i.tended);
     const moodIcon =
       a.mentalBreak && a.mentalBreak !== 'none' ? '🌀' :
+      hasUntended ? '🩹' :
       a.isSick ? '🤒' :
       (a.hunger ?? 0) >= 70 ? '🍖' :
       (a.warmth ?? 100) <= 30 ? '🥶' :

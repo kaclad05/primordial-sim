@@ -1,5 +1,6 @@
 import type { Agent } from '../../types';
 import { addStock, consumeStock, degradeTool, killAgent } from '../world';
+import { inflictRandomAccidentInjury } from '../injuries';
 import { ensureAgentExperience, getPhysicalAgeMultiplier, updateAgentRole } from '../society';
 import { type SimulationContext, getBestToolCached } from './types';
 
@@ -225,6 +226,8 @@ export function executeGatherActions(
         agent.health = Math.max(0, agent.health - dmg);
         if (agent.health <= 0) {
           killAgent(agent, 'accident', state, catalog, trackers, config, emitEvent, cache);
+        } else {
+          inflictRandomAccidentInjury(agent, 'hunt', rng, state);
         }
       }
       break;
@@ -286,6 +289,8 @@ export function executeGatherActions(
         agent.health = Math.max(0, agent.health - dmg);
         if (agent.health <= 0) {
           killAgent(agent, 'accident', state, catalog, trackers, config, emitEvent, cache);
+        } else {
+          inflictRandomAccidentInjury(agent, 'mine', rng, state);
         }
       }
       break;

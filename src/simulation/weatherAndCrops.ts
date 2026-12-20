@@ -9,6 +9,7 @@ import type {
 import { type SummaryTrackers, type TickCache, removeStoreAt } from './cache';
 import type { MaterialCatalog } from './catalog';
 import type { BalanceConfig } from './config';
+import { applySeasonalFoodSpoilage } from './realism';
 import {
   addStock,
   computeCampHeat,
@@ -133,6 +134,7 @@ export function advanceWeatherAndEcosystem(
   if (state.tickInSeason === 1) {
     for (const id of catalog.lithicIds) addStock(state, id, 1, config);
     for (const id of catalog.clayIds) addStock(state, id, 1, config);
+    applySeasonalFoodSpoilage(state);
   }
 
   if (state.biome.activeFireTicks > 0) {

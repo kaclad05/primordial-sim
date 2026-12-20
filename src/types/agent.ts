@@ -17,6 +17,26 @@ export type AgentTrait =
 
 export type AgentRole = 'generalist' | 'hunter' | 'smith' | 'farmer' | 'herbalist' | 'elder';
 
+export type WorkCategory = 'forage' | 'hunt' | 'mine' | 'craft' | 'research';
+
+export type WorkPriorityLevel = 0 | 1 | 2 | 3 | 4;
+
+export type BodyPart = 'head' | 'torso' | 'arm' | 'leg';
+
+export type InjuryKind = 'bruise' | 'laceration' | 'frostbite' | 'burn' | 'fracture';
+
+export interface AgentInjury {
+  id: string;
+  kind: InjuryKind;
+  bodyPart: BodyPart;
+  labelPl: string;
+  labelEn: string;
+  severity: number; // 0..1
+  bleeding: number; // health loss per macro tick
+  tended: boolean;
+  createdYear: number;
+}
+
 export interface AgentExperience {
   hunting: number;
   crafting: number;
@@ -75,6 +95,10 @@ export interface Agent {
   thoughts?: AgentThought[];
   /** Czy agent przeżywa załamanie nerwowe z powodu skrajnie niskiego nastroju */
   mentalBreak?: 'none' | 'daze' | 'tantrum';
+  /** Aktywne urazy ciała i odmrożenia (realistyczny system zdrowia w stylu RimWorld) */
+  injuries?: AgentInjury[];
+  /** Priorytety pracy gracza w skali 0–4 (0 = wyłączone, 1 = najwyższy, 4 = najniższy) */
+  workPriorities?: Partial<Record<WorkCategory, WorkPriorityLevel>>;
   /** Wrodzona ciekawość i skłonność do eksperymentów (0–10) */
   curiosity: number;
   /** Lista kanonicznych ID przepisów znanych przez agenta */

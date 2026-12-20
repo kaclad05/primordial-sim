@@ -19,6 +19,16 @@ export interface ArchiveEntry {
   maxDurability: number;
 }
 
+export interface GraveRecord {
+  agentId: string;
+  name: string;
+  age: number;
+  deathYear: number;
+  causeOfDeath: CauseOfDeath;
+  campX: number;
+  campY: number;
+}
+
 export interface BiomeResources {
   /** Liczba dostępnych jednostek surowców naturalnych w okolicy obozu */
   stocks: Record<string, number>;
@@ -48,6 +58,8 @@ export interface BiomeResources {
   livestockCount?: number;
   /** Sezonowy bonus pielęgnacji upraw (np. deszcz latem, nawóz) */
   cropCareBonus?: number;
+  /** Groby i kurhany zmarłych osadników w widoku obozu */
+  graves?: GraveRecord[];
 }
 
 export interface DiscoveryRecord {

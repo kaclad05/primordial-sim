@@ -71,6 +71,7 @@
 
     const tabs = [
       { id: 'needs', label: isEn ? 'Needs' : 'Potrzeby' },
+      { id: 'health', label: (agent.injuries || []).length ? `🩹 ${isEn ? 'Health' : 'Zdrowie'} (${agent.injuries.length})` : (isEn ? 'Health' : 'Zdrowie') },
       { id: 'skills', label: isEn ? 'Skills' : 'Umiejętności' },
       { id: 'gear', label: isEn ? 'Gear' : 'Ekwipunek' },
       { id: 'social', label: isEn ? 'Social' : 'Relacje' },
@@ -91,6 +92,19 @@
           ${thoughts.slice(0, 6).map((t) => `
             <span class="thought-pill ${t.delta >= 0 ? 'pos' : 'neg'}">${esc(t.label)} <strong>${t.delta > 0 ? '+' : ''}${t.delta}</strong></span>
           `).join('') || `<small class="muted">${isEn ? 'Neutral mind.' : 'Neutralny nastrój.'}</small>`}
+        </div>
+      `;
+    } else if (inspectorSubTab === 'health') {
+      const injuries = agent.injuries || [];
+      bodyHtml = `
+        ${barRow(isEn ? 'Overall HP' : 'Zdrowie ogólne', agent.health, 100, agent.health <= 40 ? '#ef4444' : '#4ade80', `${agent.health}%`)}
+        <div class="rim-thoughts" style="margin-top:4px">
+          ${agent.isSick ? `<span class="thought-pill neg">🤒 ${isEn ? 'Active infection / illness' : 'Aktywna choroba / gorączka'}</span>` : ''}
+          ${injuries.length ? injuries.map((inj) => `
+            <span class="thought-pill ${inj.tended ? 'pos' : 'neg'}">
+              🩹 ${esc(inj.label)} (${inj.severity}%${inj.bleeding > 0 ? `, ${isEn ? 'bleed' : 'krw.'} ${inj.bleeding}` : ''} • ${inj.tended ? (isEn ? 'tended' : 'opatrzona') : (isEn ? 'untended' : 'nieopatrzona')})
+            </span>
+          `).join('') : `<small class="muted">${isEn ? 'No wounds or frostbite.' : 'Brak ran i odmrożeń.'}</small>`}
         </div>
       `;
     } else if (inspectorSubTab === 'skills') {

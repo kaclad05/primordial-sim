@@ -15,6 +15,7 @@ import type { MaterialCatalog } from './catalog';
 import type { BalanceConfig } from './config';
 import { pushToCommunalStore } from './inventory';
 import { applyGriefOnDeath } from './mood';
+import { addGraveForAgent } from './realism';
 import type { SeededRNG } from './rng';
 import { inheritAgentItems } from './society';
 
@@ -254,6 +255,7 @@ export function killAgent(
   const aliveAfterDeath = state.population.filter((a) => a.status === 'alive');
   inheritAgentItems(agent, aliveAfterDeath);
   applyGriefOnDeath(agent, aliveAfterDeath, state);
+  addGraveForAgent(agent, cause, state);
 
   for (const item of agent.inventory) {
     pushToCommunalStore(state, item, config, cache);

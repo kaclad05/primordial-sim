@@ -380,3 +380,39 @@ th { color: var(--ink-muted); font-weight: 700; }
 .thought-pill.pos { background: rgba(74, 222, 128, 0.14); color: #bbf7d0; border: 1px solid rgba(74, 222, 128, 0.3); }
 .thought-pill.neg { background: rgba(239, 68, 68, 0.16); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.35); }
 .rim-mini-log { margin-top: 5px; font-size: 0.7rem; color: #d6c7b2; display: flex; flex-direction: column; gap: 2px; max-height: 64px; overflow-y: auto; }
+
+/* RimWorld Alert Stack inside Map Canvas */
+.alert-stack {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 8;
+  max-width: 190px;
+}
+.rim-alert {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 5px;
+  text-align: left;
+  border: 1px solid;
+  backdrop-filter: blur(2px);
+}
+.rim-alert.crit { background: rgba(153, 27, 27, 0.88); border-color: #f87171; color: #fef2f2; }
+.rim-alert.warn { background: rgba(146, 64, 14, 0.88); border-color: #fbbf24; color: #fffbeb; }
+
+/* RimWorld Work Priorities Matrix */
+.work-matrix th, .work-matrix td { text-align: center; padding: 5px 6px; }
+.work-matrix th:first-child, .work-matrix td:first-child { text-align: left; }
+.work-prio-btn {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 4px 6px;
+  font-weight: 800;
+  color: #18130e;
+  border: 1px solid rgba(24, 19, 14, 0.35);
+  border-radius: 6px;
+}

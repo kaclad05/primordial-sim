@@ -56,6 +56,22 @@ export function mapAlivePopulationSnapshot(
         energy: Math.round(a.energy),
         mood: Math.round(a.mood ?? 62),
         mentalBreak: a.mentalBreak ?? 'none',
+        injuries: (a.injuries ?? []).map((inj) => ({
+          id: inj.id,
+          kind: inj.kind,
+          bodyPart: inj.bodyPart,
+          label: locale === 'en' ? inj.labelEn : inj.labelPl,
+          severity: Math.round(inj.severity * 100),
+          bleeding: inj.bleeding,
+          tended: inj.tended,
+        })),
+        workPriorities: {
+          forage: a.workPriorities?.forage ?? 3,
+          hunt: a.workPriorities?.hunt ?? 3,
+          mine: a.workPriorities?.mine ?? 3,
+          craft: a.workPriorities?.craft ?? 3,
+          research: a.workPriorities?.research ?? 3,
+        },
         thoughts: (a.thoughts ?? []).map((t) => ({
           id: t.id,
           label: locale === 'en' ? t.labelEn : t.labelPl,

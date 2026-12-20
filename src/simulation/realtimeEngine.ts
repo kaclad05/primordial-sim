@@ -266,17 +266,26 @@ export function runRealtimeMicroTick(
     const emergencyEat = canEatNow && agent.hunger >= 75 && agent.currentAction !== 'eat';
     const emergencyWarm = agent.warmth <= 22 && agent.currentAction !== 'warm_up';
 
+    const isBroken = agent.mentalBreak === 'daze' || agent.mentalBreak === 'tantrum';
     if (!agent.currentAction || (agent.actionTicksRemaining ?? 0) <= 0 || emergencyEat || emergencyWarm) {
       const plan = emergencyEat
         ? { action: 'eat' as const }
         : emergencyWarm
           ? { action: 'warm_up' as const }
-          : planAgentDecision(agent, microCtx, aliveAtStart.length);
+          : isBroken
+            ? { action: 'rest' as const }
+            : planAgentDecision(agent, microCtx, aliveAtStart.length);
 
-      const isNightSleep = plan.action === 'rest' && state.dayPhase === 'night';
-      const duration = isNightSleep ? 360 : ACTION_DURATION_TICKS[plan.action];
-      const labels = getActionLabels(plan.action, isNightSleep, state);
-      const zone = resolveZoneTarget(plan.action, state);
+      const isNightSleep = plan.action === 'rest' && state.dayPhase === 'night' && !isBroken;
+      const duration = isBroken ? 45 : isNightSleep ? 360 : ACTION_DURATION_TICKS[plan.action];
+      const labels = isBroken
+        ? agent.mentalBreak === 'tantrum'
+          ? { pl: 'Załamanie: wybuch furii', en: 'Mental break: tantrum' }
+          : { pl: 'Załamanie: błądzenie w otępieniu', en: 'Mental break: dazed wander' }
+        : getActionLabels(plan.action, isNightSleep, state);
+      const zone = isBroken
+        ? { x: Math.round(rng.range(24, 72)), y: Math.round(rng.range(24, 72)) }
+        : resolveZoneTarget(plan.action, state);
 
       agent.currentAction = plan.action;
       agent.actionLabelPl = labels.pl;

@@ -220,8 +220,19 @@
 
     // Emergent Hearth
     if (fireDiscovered) {
+      if (hasFire && selectedObjectId === 'hearth' && A.drawFireRadiusRing) {
+        A.drawFireRadiusRing(ctx, W * 0.50, H * 0.48, b.campHeatLevel ?? 5);
+      }
       A.drawHearth(ctx, W * 0.50, H * 0.48, hasFire, hasStoneHearth, timeMs, hasFire ? (isEn ? '🔥 Hearth' : '🔥 Ognisko') : (isEn ? 'Ash Pit' : 'Palenisko'), selectedObjectId === 'hearth');
       hitObjects.push({ id: 'hearth', x: 50, y: 48, r: 7 });
+    }
+
+    // Real graves/memorials for fallen colonists
+    const graves = b.graves || [];
+    for (const g of graves) {
+      const gid = `grave:${g.agentId}`;
+      A.drawGrave(ctx, W * (g.campX / 100), H * (g.campY / 100), season, selectedObjectId === gid);
+      hitObjects.push({ id: gid, x: g.campX, y: g.campY, r: 5, grave: g });
     }
 
     // Emergent Shelters
@@ -281,6 +292,7 @@
     }
 
     renderAtmosphereParticles(ctx, W, H, season, weather, lighting.night, timeMs);
+    global.PrimordialColonyWork?.renderFloatingPopups(ctx, W, H, timeMs);
     lastHitObjects = hitObjects;
   }
 

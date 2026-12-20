@@ -128,6 +128,17 @@ export class UiSessionManager {
     return this.buildSnapshot(locale);
   }
 
+  setWorkPriority(
+    agentId: string,
+    category: import('../types').WorkCategory,
+    priority: import('../types').WorkPriorityLevel,
+    locale: Locale = 'pl',
+  ) {
+    if (!this.activeSession) this.startNewGame({ lang: locale });
+    this.activeSession!.setWorkPriority(agentId, category, priority);
+    return this.buildSnapshot(locale);
+  }
+
   resolveDilemma(instanceId: string, choiceId: string, locale: Locale = 'pl') {
     if (!this.activeSession) this.startNewGame({ lang: locale });
     this.activeSession!.resolveDilemma(instanceId, choiceId);
@@ -266,6 +277,16 @@ export class UiSessionManager {
       biome: {
         stocks: state.biome.stocks,
         activeFireTicks: state.biome.activeFireTicks,
+        campHeatLevel: state.biome.campHeatLevel ?? 0,
+        graves: (state.biome.graves ?? []).map((g) => ({
+          agentId: g.agentId,
+          name: g.name,
+          age: g.age,
+          deathYear: g.deathYear,
+          causeOfDeath: g.causeOfDeath,
+          campX: g.campX,
+          campY: g.campY,
+        })),
         shelterCount: state.biome.shelterCount,
         granaryCount: state.biome.granaryCount ?? 0,
         stoneBuildingCount: state.biome.stoneBuildingCount ?? 0,
