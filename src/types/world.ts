@@ -62,6 +62,14 @@ export interface BiomeResources {
   cropCareBonus?: number;
   /** Groby i kurhany zmarłych osadników w widoku obozu */
   graves?: GraveRecord[];
+  /** Strefy magazynowe w obozie */
+  stockpileZones?: import('./camp').StockpileZone[];
+  /** Kolejka planów i aktywnych budów (wyłącznie odkryte technologie) */
+  blueprints?: import('./camp').Blueprint[];
+  /** Aktywni najeźdźcy na mapie obozu */
+  raiders?: import('./camp').CampRaider[];
+  /** Aktualny raport izolacji cieplnej wnętrza budynków */
+  thermal?: import('./camp').ThermalReport;
 }
 
 export interface DiscoveryRecord {

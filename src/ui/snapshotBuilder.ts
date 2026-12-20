@@ -65,13 +65,22 @@ export function mapAlivePopulationSnapshot(
           bleeding: inj.bleeding,
           tended: inj.tended,
         })),
-        workPriorities: {
+          workPriorities: {
           forage: a.workPriorities?.forage ?? 3,
           hunt: a.workPriorities?.hunt ?? 3,
           mine: a.workPriorities?.mine ?? 3,
           craft: a.workPriorities?.craft ?? 3,
           research: a.workPriorities?.research ?? 3,
         },
+        hauling: a.hauling
+          ? {
+              itemId: a.hauling.itemId,
+              label: locale === 'en' ? a.hauling.labelEn : a.hauling.labelPl,
+              phase: a.hauling.phase,
+              targetType: a.hauling.targetType,
+            }
+          : null,
+        inShelter: Boolean(a.inShelter),
         thoughts: (a.thoughts ?? []).map((t) => ({
           id: t.id,
           label: locale === 'en' ? t.labelEn : t.labelPl,

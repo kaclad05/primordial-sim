@@ -99,6 +99,10 @@ export interface Agent {
   injuries?: AgentInjury[];
   /** Priorytety pracy gracza w skali 0–4 (0 = wyłączone, 1 = najwyższy, 4 = najniższy) */
   workPriorities?: Partial<Record<WorkCategory, WorkPriorityLevel>>;
+  /** Aktualne zadanie noszenia i odkładania surowców do strefy magazynowej lub planu budowy */
+  hauling?: import('./camp').HaulingTask | null;
+  /** Czy agent przebywa wewnątrz schronienia (podlega dynamicznej izolacji cieplnej) */
+  inShelter?: boolean;
   /** Wrodzona ciekawość i skłonność do eksperymentów (0–10) */
   curiosity: number;
   /** Lista kanonicznych ID przepisów znanych przez agenta */

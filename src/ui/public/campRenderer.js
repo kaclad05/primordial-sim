@@ -278,11 +278,20 @@
       hitObjects.push({ id: 'archive', x: 56, y: 22, r: 7 });
     }
 
+    if (window.CampCombat) {
+      window.CampCombat.drawStockpileZones(ctx, W, H, b.stockpileZones, isEn);
+      window.CampCombat.drawBlueprints(ctx, W, H, b.blueprints, isEn, hitObjects);
+    }
+
     // Living RimWorld-style Pawns with smooth 60 FPS lerp
     const pop = [...(gameState.alivePopulation || [])].sort((a, b) => (a.campY ?? 50) - (b.campY ?? 50));
     for (const a of pop) {
       const pos = P.getSmoothCampCoords(a);
       P.drawRimWorldPawn(ctx, a, (pos.x / 100) * W, (pos.y / 100) * H, W, H, timeMs, a.id === selectedAgentId, lighting.night);
+    }
+
+    if (window.CampCombat) {
+      window.CampCombat.drawRaiders(ctx, W, H, b.raiders, timeMs, isEn, hitObjects);
     }
 
     ctx.restore();

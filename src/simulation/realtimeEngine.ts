@@ -7,6 +7,7 @@ import { processHealthAndDiseases } from './society';
 import type { SimulationRuntime } from './stepCore';
 import { advanceWeatherAndEcosystem, refreshAliveAgentCounts, studyArchiveIfNeeded } from './world';
 import { stepWorldMapAndSettlements } from './worldMap';
+import { stepRealtimeCampSystems } from './campStep';
 
 export const MICRO_TICKS_PER_DAY = 1440; // 1 in-game minute per tick
 export const REALTIME_DAYS_PER_SEASON = 5;
@@ -254,6 +255,8 @@ export function runRealtimeMicroTick(
   if (mode === 'world' && tickInSeason === 1) {
     stepWorldMapAndSettlements(state, rng, microBalance, emitEvent, trackers);
   }
+
+  stepRealtimeCampSystems(state, aliveAtStart, rng, microBalance, emitEvent);
 
   const microCtx = { ...ctx, config: microBalance };
   const completedPlans: Array<{ agent: Agent; action: AgentAction; recipeId?: string }> = [];

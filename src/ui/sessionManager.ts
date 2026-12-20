@@ -24,6 +24,16 @@ import { type SteamworksAdapter, createSteamworksAdapter } from '../steam';
 import { isDemoLimitReached, isSteamDemoMode } from './demoAndLogging';
 import { buildMainCampEcology, mapAlivePopulationSnapshot } from './snapshotBuilder';
 import { buildFullTechCatalog } from './techCatalog';
+import {
+  cancelBlueprint,
+  getUnlockedBlueprintSpecs,
+  queueBlueprint,
+} from '../simulation/blueprints';
+import { BALANCE_CONFIG } from '../simulation/config';
+import { ensureStockpileZones, toggleStockpileZone } from '../simulation/hauling';
+import { spawnCampRaid } from '../simulation/raids';
+import { SeededRNG } from '../simulation/rng';
+import { computeShelterThermalReport } from '../simulation/thermal';
 import type {
   AgentRole,
   CauseOfDeath,
@@ -136,6 +146,39 @@ export class UiSessionManager {
   ) {
     if (!this.activeSession) this.startNewGame({ lang: locale });
     this.activeSession!.setWorkPriority(agentId, category, priority);
+    return this.buildSnapshot(locale);
+  }
+
+  queueBlueprint(
+    kind: import('../types').BlueprintKind,
+    campX?: number,
+    campY?: number,
+    locale: Locale = 'pl',
+  ) {
+    if (!this.activeSession) this.startNewGame({ lang: locale });
+    const state = this.activeSession!.getState();
+    const res = queueBlueprint(state, kind, campX, campY);
+    if (!res.ok) return { ok: false, reason: res.reason };
+    return { ok: true, blueprint: res.blueprint, state: this.buildSnapshot(locale) };
+  }
+
+  cancelBlueprint(blueprintId: string, locale: Locale = 'pl') {
+    if (!this.activeSession) this.startNewGame({ lang: locale });
+    cancelBlueprint(this.activeSession!.getState(), blueprintId, BALANCE_CONFIG);
+    return this.buildSnapshot(locale);
+  }
+
+  toggleStockpileZone(zoneId: string, enabled: boolean, locale: Locale = 'pl') {
+    if (!this.activeSession) this.startNewGame({ lang: locale });
+    toggleStockpileZone(this.activeSession!.getState(), zoneId, enabled);
+    return this.buildSnapshot(locale);
+  }
+
+  triggerRaid(locale: Locale = 'pl') {
+    if (!this.activeSession) this.startNewGame({ lang: locale });
+    const state = this.activeSession!.getState();
+    const rng = new SeededRNG(`raid-${state.seed}-${state.totalTicks}`);
+    spawnCampRaid(state, rng);
     return this.buildSnapshot(locale);
   }
 
@@ -325,6 +368,11 @@ export class UiSessionManager {
             return acc;
           }, {}),
         ),
+        stockpileZones: ensureStockpileZones(state),
+        blueprints: state.biome.blueprints ?? [],
+        raiders: state.biome.raiders ?? [],
+        thermal: computeShelterThermalReport(state),
+        unlockedBlueprints: getUnlockedBlueprintSpecs(state).map((s) => ({ kind: s.kind, label: locale === 'en' ? s.labelEn : s.labelPl, requiredMaterials: s.requiredMaterials, workRequired: s.workRequired })),
       },
       techCatalog: buildFullTechCatalog(locale),
       discoveries: state.discoveries.map((d) => ({

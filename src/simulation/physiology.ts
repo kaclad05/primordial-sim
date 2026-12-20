@@ -9,6 +9,7 @@ import type { PlannedDecision } from './ai';
 import type { BalanceConfig } from './config';
 import { processAgentInjuries } from './injuries';
 import { updateAgentMoodAndThoughts } from './mood';
+import { getAgentAmbientTemperature } from './thermal';
 import type { SeededRNG } from './rng';
 import {
   type MaterialCatalog,
@@ -72,8 +73,9 @@ export function applyAgentPhysiologyAndAging(
       agent.energy = Math.max(0, agent.energy - envEnergyDrain);
     }
 
-    if (state.temperature < balance.comfortTemperature) {
-      const coldGap = balance.comfortTemperature - state.temperature;
+    const ambientTemp = getAgentAmbientTemperature(agent, state);
+    if (ambientTemp < balance.comfortTemperature) {
+      const coldGap = balance.comfortTemperature - ambientTemp;
       let warmthLoss = coldGap * balance.coldLossMultiplier;
 
       if (state.biome.activeFireTicks > 0) {

@@ -151,6 +151,40 @@ export function createUiServer(saveDir?: string) {
           ),
         );
       }
+      if (reqUrl.pathname === '/api/game/blueprint' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const result = manager.queueBlueprint(
+          body.kind as never,
+          typeof body.campX === 'number' ? body.campX : undefined,
+          typeof body.campY === 'number' ? body.campY : undefined,
+          (body.lang as Locale) ?? lang,
+        );
+        return sendJson(res, result.ok ? 200 : 400, result);
+      }
+      if (reqUrl.pathname === '/api/game/blueprint/cancel' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(
+          res,
+          200,
+          manager.cancelBlueprint(String(body.blueprintId ?? ''), (body.lang as Locale) ?? lang),
+        );
+      }
+      if (reqUrl.pathname === '/api/game/stockpile' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(
+          res,
+          200,
+          manager.toggleStockpileZone(
+            String(body.zoneId ?? ''),
+            Boolean(body.enabled),
+            (body.lang as Locale) ?? lang,
+          ),
+        );
+      }
+      if (reqUrl.pathname === '/api/game/raid' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, manager.triggerRaid((body.lang as Locale) ?? lang));
+      }
       if (reqUrl.pathname === '/api/game/role' && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(
@@ -212,6 +246,16 @@ export function createUiServer(saveDir?: string) {
       if (reqUrl.pathname === '/colonyWork.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
         res.end(readFileSync(join(PUBLIC_DIR, 'colonyWork.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/campCombat.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'campCombat.js'), 'utf8'));
+        return;
+      }
+      if (reqUrl.pathname === '/colonyBuild.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(readFileSync(join(PUBLIC_DIR, 'colonyBuild.js'), 'utf8'));
         return;
       }
       if (reqUrl.pathname === '/pawnInspector.js') {

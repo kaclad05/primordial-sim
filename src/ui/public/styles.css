@@ -416,3 +416,8 @@ th { color: var(--ink-muted); font-weight: 700; }
   border: 1px solid rgba(24, 19, 14, 0.35);
   border-radius: 6px;
 }
+.build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+.queue-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+.zone-list { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.zone-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; cursor: pointer; }
+.grid-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 0.82rem; }

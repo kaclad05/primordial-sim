@@ -90,6 +90,8 @@ function renderHud() {
   document.getElementById('tabChronicleBtn').textContent = d.tabs.chronicle;
   const workBtn = document.getElementById('tabWorkBtn');
   if (workBtn) workBtn.textContent = isEn ? 'Work' : 'Praca';
+  const buildBtn = document.getElementById('tabBuildBtn');
+  if (buildBtn) buildBtn.textContent = isEn ? 'Build' : 'Budowa';
   document.getElementById('tabDirectivesBtn').textContent = isEn ? 'Directives' : 'Dyrektywy';
   document.getElementById('tabCodexBtn').textContent = d.tabs.discoveries;
   document.getElementById('tabClanBtn').textContent = d.tabs.population;
@@ -308,6 +310,16 @@ function renderTab() {
   if (activeTab === 'work') {
     window.PrimordialColonyWork?.renderWorkTab(el, gameState, (agentId, category, priority) => {
       apiPost('/api/game/work-priority', { agentId, category, priority });
+    });
+    return;
+  }
+
+  if (activeTab === 'build') {
+    window.ColonyBuild?.renderBuildTab(el, gameState, locale, {
+      onQueueBlueprint: (kind) => apiPost('/api/game/blueprint', { kind }),
+      onCancelBlueprint: (blueprintId) => apiPost('/api/game/blueprint/cancel', { blueprintId }),
+      onToggleZone: (zoneId, enabled) => apiPost('/api/game/stockpile', { zoneId, enabled }),
+      onTriggerRaid: () => apiPost('/api/game/raid', {}),
     });
     return;
   }
