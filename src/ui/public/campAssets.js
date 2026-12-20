@@ -71,19 +71,18 @@
   function drawWildTree(ctx, x, y, season, scale, timeMs, phase, sunX, sunY) {
     const sway = Math.sin(timeMs / 1100 + phase) * 0.022;
     const S = global.PrimordialSprites;
-    const key = season === 'winter' ? 'tree_pine' : season === 'autumn' ? 'tree_autumn' : 'tree_oak';
+    const isPineSlot = Math.round(phase * 10) % 3 === 0;
+    const key =
+      season === 'winter' ? 'tree_pine' :
+      season === 'autumn' ? (isPineSlot ? 'tree_pine_green' : 'tree_autumn') :
+      season === 'spring' ? (isPineSlot ? 'tree_pine_green' : 'tree_oak_spring') :
+      (isPineSlot ? 'tree_pine_green' : 'tree_oak');
     if (S && S.drawGroundedSprite(ctx, key, x, y + 22 * scale, 118 * scale, sunX || 8, sunY || 5, sway)) {
       return;
     }
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    ctx.ellipse(4, 13, 14, 5.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#5c3d24';
-    ctx.fillRect(-3.2, 1, 6.4, 12);
     ctx.fillStyle = season === 'winter' ? '#365548' : season === 'autumn' ? '#9a5b1e' : '#1b4f2b';
     ctx.beginPath();
     ctx.arc(0, -5, 14, 0, Math.PI * 2);
@@ -94,23 +93,11 @@
   function drawBerryBushes(ctx, x, y, season, berryCount, herbCount, selected) {
     drawSelectionRing(ctx, x, y, 42, selected);
     const S = global.PrimordialSprites;
-    if (S && S.drawCenteredSprite(ctx, 'berry_bush', x, y, 86, 0.95)) {
-      if (season === 'winter') {
-        ctx.save();
-        ctx.fillStyle = 'rgba(226, 238, 248, 0.44)';
-        ctx.beginPath();
-        ctx.ellipse(x, y - 6, 32, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else if (berryCount <= 0) {
-        // Depleted bush stage: dim green overlay masking red berries
-        ctx.save();
-        ctx.fillStyle = 'rgba(34, 52, 28, 0.56)';
-        ctx.beginPath();
-        ctx.ellipse(x, y, 36, 24, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+    const bushKey =
+      season === 'winter' ? 'berry_bush_winter' :
+      berryCount <= 0 ? 'berry_bush_empty' :
+      'berry_bush';
+    if (S && S.drawCenteredSprite(ctx, bushKey, x, y, 86, 0.95)) {
       const stage = season === 'winter' ? '❄' : berryCount >= 12 ? '●' : berryCount > 0 ? '◐' : '○';
       drawObjectLabel(ctx, x, y + 30, `🫐 ${berryCount} ${stage}${herbCount > 0 ? `  🌿 ${herbCount}` : ''}`);
       return;
@@ -122,8 +109,9 @@
     drawSelectionRing(ctx, x, y, 40, selected);
     const total = stickCount + woodCount;
     const S = global.PrimordialSprites;
-    const w = total <= 0 ? 54 : Math.min(92, 62 + Math.ceil(total / 12) * 6);
-    if (S && S.drawCenteredSprite(ctx, 'wood_pile', x, y, w, 0.9)) {
+    const key = total < 12 ? 'wood_pile_small' : 'wood_pile';
+    const w = total <= 0 ? 50 : total < 12 ? 66 : Math.min(96, 74 + Math.ceil(total / 16) * 5);
+    if (S && S.drawCenteredSprite(ctx, key, x, y, w, 0.9)) {
       drawObjectLabel(ctx, x, y + 28, `🪵 ${total}`);
       return;
     }
@@ -143,19 +131,23 @@
   function drawOreMine(ctx, x, y, oreTotal, coalCount, selected, label) {
     drawSelectionRing(ctx, x, y, 48, selected);
     const S = global.PrimordialSprites;
-    if (S && S.drawCenteredSprite(ctx, 'boulder_ore', x, y, 108, 1.05)) {
+    if (S && S.drawCenteredSprite(ctx, 'boulder_mine', x, y, 112, 1.05)) {
       drawObjectLabel(ctx, x, y + 34, `${label} (${oreTotal})`);
       return;
     }
     drawObjectLabel(ctx, x, y + 18, `${label} (${oreTotal})`);
   }
 
-  function drawHut(ctx, x, y, isStone, selected, sunX, sunY, integrityPct) {
+  function drawHut(ctx, x, y, isStone, selected, sunX, sunY, integrityPct, season) {
     drawSelectionRing(ctx, x, y, isStone ? 52 : 48, selected);
     const S = global.PrimordialSprites;
-    const key = isStone ? 'stone_house' : 'hut';
-    const w = isStone ? 124 : 108;
     const integrity = integrityPct === undefined ? 100 : integrityPct;
+    const base = isStone ? 'stone_house' : 'hut';
+    const key =
+      integrity < 60 ? `${base}_damaged` :
+      season === 'winter' ? `${base}_winter` :
+      base;
+    const w = isStone ? 124 : 108;
     if (S && S.drawGroundedSprite(ctx, key, x, y + 32, w, sunX || 12, sunY || 7, 0)) {
       if (isStone && integrity >= 35) {
         const glow = ctx.createRadialGradient(x + 26, y + 6, 2, x + 26, y + 6, 36);
@@ -169,25 +161,8 @@
         ctx.fill();
         ctx.restore();
       }
-      // Visible weathering / damage overlay driven by real shelterIntegrity (0–100%)
-      if (integrity < 80) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(28, 19, 12, 0.72)';
-        ctx.lineWidth = integrity < 45 ? 2.4 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x - 16, y - 8); ctx.lineTo(x - 6, y + 2); ctx.lineTo(x - 12, y + 14);
-        if (integrity < 55) {
-          ctx.moveTo(x + 10, y - 16); ctx.lineTo(x + 4, y - 2); ctx.lineTo(x + 15, y + 10);
-        }
-        ctx.stroke();
-        if (integrity < 45) {
-          ctx.fillStyle = 'rgba(18, 12, 8, 0.45)';
-          ctx.beginPath();
-          ctx.ellipse(x + 2, y - 4, 22, 14, 0.2, 0, Math.PI * 2);
-          ctx.fill();
-          drawObjectLabel(ctx, x, y - 34, `⚠ ${Math.round(integrity)}%`);
-        }
-        ctx.restore();
+      if (integrity < 45) {
+        drawObjectLabel(ctx, x, y - 34, `⚠ ${Math.round(integrity)}%`);
       }
       return;
     }
@@ -379,10 +354,12 @@
     drawObjectLabel(ctx, x, y + 30, `${label} (${count})`);
   }
 
-  function drawGranary(ctx, x, y, granaryCount, storedFood, selected, label, sunX, sunY) {
+  function drawGranary(ctx, x, y, granaryCount, storedFood, selected, label, sunX, sunY, season, integrityPct) {
     drawSelectionRing(ctx, x, y, 50, selected);
     const S = global.PrimordialSprites;
-    if (S && S.drawGroundedSprite(ctx, 'granary', x, y + 32, 120, sunX || 12, sunY || 7, 0)) {
+    const integrity = integrityPct === undefined ? 100 : integrityPct;
+    const key = integrity < 60 ? 'granary_damaged' : season === 'winter' ? 'granary_winter' : 'granary';
+    if (S && S.drawGroundedSprite(ctx, key, x, y + 32, 120, sunX || 12, sunY || 7, 0)) {
       drawObjectLabel(ctx, x, y + 38, `${label} ×${granaryCount} (${storedFood})`);
       return;
     }
@@ -390,82 +367,147 @@
   }
 
   function drawArchiveShrine(ctx, x, y, count, selected, label) {
-    drawSelectionRing(ctx, x, y, 20, selected);
+    drawSelectionRing(ctx, x, y, 34, selected);
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 1.3;
+    // Shadow
+    ctx.fillStyle = 'rgba(10,12,10,0.34)';
     ctx.beginPath();
-    ctx.roundRect(-11, -9, 22, 18, 3);
+    ctx.ellipse(2, 16, 26, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Stone plinth
+    ctx.fillStyle = '#78716c';
+    ctx.strokeStyle = '#292524';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-22, 2, 44, 15, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(-7, -5, 6, 8);
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(2, -5, 6, 8);
+    // Timber lectern posts
+    ctx.fillStyle = '#6f4e37';
+    ctx.fillRect(-18, -14, 4, 20);
+    ctx.fillRect(14, -14, 4, 20);
+    // Clay tablet & leather scrolls
+    ctx.fillStyle = '#c27a46';
+    ctx.fillRect(-12, -5, 10, 12);
+    ctx.strokeStyle = '#5c3317';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-12, -5, 10, 12);
+    ctx.fillStyle = '#f1dfbe';
+    ctx.beginPath();
+    ctx.roundRect(2, -6, 10, 13, 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8b5e34';
+    ctx.stroke();
+    // Sloped bark awning roof
+    ctx.fillStyle = '#543b24';
+    ctx.strokeStyle = '#24180d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-25, -11);
+    ctx.lineTo(0, -24);
+    ctx.lineTo(25, -11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
-    drawObjectLabel(ctx, x, y + 14, `${label} (${count})`);
+    drawObjectLabel(ctx, x, y + 24, `${label} (${count})`);
   }
 
   function drawWildAnimal(ctx, x, y, kind, timeMs, idx, selected) {
-    drawSelectionRing(ctx, x, y, 14, selected);
-    const hop = Math.abs(Math.sin(timeMs / 420 + idx * 1.7)) * 1.5;
+    drawSelectionRing(ctx, x, y, 22, selected);
+    const hop = Math.abs(Math.sin(timeMs / 460 + idx * 1.7)) * 2.2;
+    const face = Math.cos(timeMs / 2900 + idx * 2.1) >= 0 ? 1 : -1;
     ctx.save();
     ctx.translate(x, y - hop);
-    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.scale(face, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(0, 6, 6, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 11 + hop * 0.4, 12, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = kind === 'deer' ? '#9a6b3d' : '#574238';
-    ctx.strokeStyle = '#1f160f';
-    ctx.lineWidth = 1.1;
+    // Legs
+    ctx.strokeStyle = kind === 'deer' ? '#4a311e' : '#2e221d';
+    ctx.lineWidth = 2;
+    const stride = Math.sin(timeMs / 260 + idx) * 2.2;
     ctx.beginPath();
-    ctx.ellipse(0, 1, 6.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.moveTo(-6, 3); ctx.lineTo(-6 + stride, 11);
+    ctx.moveTo(5, 3); ctx.lineTo(5 - stride, 11);
+    ctx.stroke();
+    // Body
+    ctx.fillStyle = kind === 'deer' ? '#a47144' : '#574036';
+    ctx.strokeStyle = '#21160e';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 11.5, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Head
+    // Neck & head
     ctx.beginPath();
-    ctx.arc(6.5, -2.5, 2.6, 0, Math.PI * 2);
+    ctx.ellipse(10.5, -4, 4.6, 3.6, -0.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     if (kind === 'deer') {
-      ctx.strokeStyle = '#d6c7b2';
-      ctx.lineWidth = 1;
+      // Soft cream belly & branching antlers
+      ctx.fillStyle = '#e6cfb1';
       ctx.beginPath();
-      ctx.moveTo(6.5, -5);
-      ctx.lineTo(8.5, -9);
-      ctx.moveTo(6.5, -5);
-      ctx.lineTo(4.5, -8.5);
+      ctx.arc(-10, -1, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#d6c3a5';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(10, -7); ctx.lineTo(14, -14);
+      ctx.moveTo(12, -11); ctx.lineTo(15, -10);
+      ctx.moveTo(9, -7); ctx.lineTo(6, -13);
+      ctx.stroke();
+    } else {
+      // Boar tusk
+      ctx.strokeStyle = '#f5f0e6';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(14, -2.5); ctx.lineTo(17, -4.5);
       ctx.stroke();
     }
     ctx.restore();
   }
 
   function drawGrave(ctx, x, y, season, selected) {
-    drawSelectionRing(ctx, x, y, 13, selected);
+    drawSelectionRing(ctx, x, y, 22, selected);
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(0, 5, 8, 3.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(2, 8, 15, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Stone cairn mound
-    ctx.fillStyle = '#57534e';
-    ctx.strokeStyle = '#1c1917';
-    ctx.lineWidth = 1.1;
+    // Layered stone cairn mound
+    for (const [ox, oy, rx, ry, col] of [[-5, 3, 7, 4.2, '#57534e'], [5, 3, 6.5, 4, '#44403c'], [0, 1, 7.5, 4.8, '#78716c']]) {
+      ctx.fillStyle = season === 'winter' ? '#94a3b8' : col;
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Carved standing memorial stone
+    ctx.fillStyle = season === 'winter' ? '#cbd5e1' : '#94a3b8';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.ellipse(0, 2, 6.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.moveTo(-4, 2);
+    ctx.lineTo(-3.5, -13);
+    ctx.quadraticCurveTo(0, -17, 3.5, -13);
+    ctx.lineTo(4, 2);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Upright wooden/stone marker
-    ctx.fillStyle = season === 'winter' ? '#cbd5e1' : '#78716c';
-    ctx.fillRect(-2.5, -8, 5, 9);
-    ctx.strokeRect(-2.5, -8, 5, 9);
     if (season !== 'winter') {
       ctx.fillStyle = '#f472b6';
       ctx.beginPath();
-      ctx.arc(4, 2, 1.5, 0, Math.PI * 2);
+      ctx.arc(7, 4, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(9.5, 6, 1.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

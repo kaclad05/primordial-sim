@@ -46,7 +46,7 @@
 
   function drawTerrain(ctx, W, H, cam, biome, season) {
     const S = global.PrimordialSprites;
-    const pat = S && S.getTerrainPattern(ctx, season);
+    const pat = S && S.getTerrainPattern(ctx, season, biome);
     if (pat) {
       ctx.save();
       ctx.translate(W / 2 + cam.panX, H / 2 + cam.panY);
@@ -301,7 +301,7 @@
         const sy = 20 + Math.floor(i / 2) * 15;
         drawList.push({
           y: py(sy) + 32,
-          fn: () => A.drawHut(ctx, px(sx), py(sy), i < stones, selectedObjectId === 'shelters', lighting.sunX, lighting.sunY, b.shelterIntegrity ?? 100),
+          fn: () => A.drawHut(ctx, px(sx), py(sy), i < stones, selectedObjectId === 'shelters', lighting.sunX, lighting.sunY, b.shelterIntegrity ?? 100, season),
         });
       }
       hitObjects.push({ id: 'shelters', x: 22, y: 24, r: 10 });
@@ -340,7 +340,7 @@
     if ((b.granaryCount ?? 0) > 0) {
       drawList.push({
         y: py(20) + 32,
-        fn: () => A.drawGranary(ctx, px(38), py(20), b.granaryCount, b.storedFood ?? 0, selectedObjectId === 'granary', isEn ? 'Granary' : 'Spichlerz', lighting.sunX, lighting.sunY),
+        fn: () => A.drawGranary(ctx, px(38), py(20), b.granaryCount, b.storedFood ?? 0, selectedObjectId === 'granary', isEn ? 'Granary' : 'Spichlerz', lighting.sunX, lighting.sunY, season, b.shelterIntegrity ?? 100),
       });
       hitObjects.push({ id: 'granary', x: 38, y: 20, r: 9 });
     }
